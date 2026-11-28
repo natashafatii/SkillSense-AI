@@ -1,3 +1,5 @@
+import '../../services/session_scope.dart';
+import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
 import 'dart:async';
 import 'dart:io';
@@ -15,7 +17,6 @@ import '../../widgets/candidate_scaffold.dart';
 import '../../widgets/global_search.dart';
 import '../../widgets/notification_unread_scope.dart';
 import '../../widgets/recruiter_top_bar.dart';
-import 'package:file_picker/file_picker.dart';
 import '../../models/resume_detail.dart';
 import '../../services/resume_manager.dart';
 import '../../services/resume_service.dart';
@@ -77,6 +78,8 @@ class _CandidateResumeManagementScreenState
 
   static const _maxFileSize = 5 * 1024 * 1024;
   CancelToken? _uploadCancellation;
+  final _session = SessionScope.generation;
+  bool get _current => mounted && _session == SessionScope.generation;
   bool _isPicking = false;
   bool _isSaving = false;
   bool _savedAsDefault = false;
@@ -241,8 +244,7 @@ class _CandidateResumeManagementScreenState
     if (!_canChooseFile) return;
     _isPicking = true;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await pickSessionFiles(
         allowedExtensions: ['pdf', 'docx'],
         withData: kIsWeb,
       );
@@ -254,7 +256,7 @@ class _CandidateResumeManagementScreenState
           (file.path == null
               ? Uint8List(0)
               : await File(file.path!).readAsBytes());
-      if (mounted) _stageFile(file.name, bytes);
+      if (_current) _stageFile(file.name, bytes);
     } catch (e) {
       if (mounted) _showFileError('Failed to pick file: $e');
     } finally {
@@ -263,7 +265,7 @@ class _CandidateResumeManagementScreenState
   }
 
   bool get _canChooseFile =>
-      !_isPicking && !_isUploading && !_isParsing && !_isSaving;
+      _current && !_isPicking && !_isUploading && !_isParsing && !_isSaving;
 
   Future<void> _stageDroppedFile(
     String name,
@@ -274,7 +276,7 @@ class _CandidateResumeManagementScreenState
     _isPicking = true;
     try {
       final bytes = await read();
-      if (mounted) _stageFile(name, bytes);
+      if (_current) _stageFile(name, bytes);
     } catch (e) {
       if (mounted) _showFileError('Could not read the selected resume: $e');
     } finally {
@@ -305,6 +307,7 @@ class _CandidateResumeManagementScreenState
   }
 
   void _stageFile(String name, Uint8List bytes) {
+    if (!_current) return;
     if (!_validateFile(name, bytes.length)) return;
     final size = bytes.length;
     final filesize = size >= 1024 * 1024
@@ -332,6 +335,7 @@ class _CandidateResumeManagementScreenState
   }
 
   void _startUploadFlowFromButton() {
+    if (!_current) return;
     if (_canUpload && !_isPicking && _stagedFileBytes != null) {
       _autoCommitOnParse = true;
       _startRealUploadFlow(_stagedFilename, _stagedFilesize, _stagedFileBytes!);

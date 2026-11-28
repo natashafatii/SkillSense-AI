@@ -30,9 +30,23 @@ extension on _CandidateInterviewWorkspaceState {
       final focused = _previewOrigin != null;
       final edge = (size.width * .03).clamp(16.0, 40.0);
       final cameraWidth = mobile
-          ? 132.0
+          ? (size.shortestSide * .27).clamp(72.0, 112.0)
           : (size.width * .19).clamp(232.0, 320.0);
       final footerHeight = focused ? 100.0 : 102.0;
+      final compactPreviewTop = 64.0 + math.min(154.0, size.height * .23);
+      final compactPreviewBottom =
+          footerHeight + math.min(90.0, size.height * .15);
+      final focusedRect = mobile
+          ? Rect.fromLTWH(
+              12,
+              compactPreviewTop,
+              size.width - 24,
+              math.max(
+                0.0,
+                size.height - compactPreviewTop - compactPreviewBottom,
+              ),
+            )
+          : Offset.zero & size;
       return Stack(
         key: _roomViewport,
         fit: StackFit.expand,
@@ -41,17 +55,17 @@ extension on _CandidateInterviewWorkspaceState {
           if (!focused)
             Positioned.fill(
               top: 64,
-              bottom: footerHeight,
+              bottom: mobile && lifecycle.videoRequired
+                  ? footerHeight + cameraWidth + 10
+                  : footerHeight,
               child: _mainStage(context, size, mobile, cameraWidth),
             ),
           if (lifecycle.videoRequired)
             Positioned(
-              left: mobile ? null : edge,
-              right: mobile ? 14 : null,
-              top: mobile ? 70 : null,
-              bottom: mobile ? null : 116,
+              left: edge,
+              bottom: mobile ? footerHeight : 116,
               width: cameraWidth,
-              height: cameraWidth * 9 / 16,
+              height: mobile ? cameraWidth : cameraWidth * 9 / 16,
               child: SizedBox(
                 key: _cameraAnchor,
                 child: focused
@@ -79,7 +93,7 @@ extension on _CandidateInterviewWorkspaceState {
                   Positioned.fromRect(
                     rect: Rect.lerp(
                       _previewOrigin,
-                      Offset.zero & size,
+                      focusedRect,
                       Curves.easeInOutCubic.transform(_previewAnimation.value),
                     )!,
                     child: camera!,
@@ -87,7 +101,15 @@ extension on _CandidateInterviewWorkspaceState {
                 ],
               ),
             ),
-            ..._fullscreenPanels(context, size, edge),
+            if (mobile)
+              ..._compactExpandedPanels(
+                context,
+                compactPreviewTop,
+                compactPreviewBottom,
+                footerHeight,
+              )
+            else
+              ..._fullscreenPanels(context, size, edge),
           ],
           Positioned(
             top: 0,
@@ -129,7 +151,7 @@ extension on _CandidateInterviewWorkspaceState {
     double width,
   ) {
     final snapshot = lifecycle.snapshot;
-    final startedAt = snapshot?.startedAt;
+    final startedAt = lifecycle.voiceConnectedAt;
     final count =
         snapshot?.questionCount ??
         lifecycle
@@ -171,7 +193,7 @@ extension on _CandidateInterviewWorkspaceState {
               ),
             ),
           ),
-          if (!mobile && count > 0)
+          if (_live && !mobile && count > 0)
             Semantics(
               label: number == null
                   ? '$count interview questions'
@@ -223,8 +245,11 @@ extension on _CandidateInterviewWorkspaceState {
                       ),
                     ),
                   ),
-                  child: startedAt == null
-                      ? _roomPill(context, '00:00')
+                  child: !_live || startedAt == null
+                      ? const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Icon(Icons.info_outline, color: _roomSub),
+                        )
                       : _RoomClock(
                           startedAt: startedAt,
                           stoppedAt: snapshot?.audioEndedAt,
@@ -293,7 +318,7 @@ extension on _CandidateInterviewWorkspaceState {
     final bottom = medium && lifecycle.videoRequired
         ? cameraWidth * 9 / 16 + 20
         : 0.0;
-    final top = mobile ? math.min(size.height * .14, 110.0) : 0.0;
+    final top = mobile ? 16.0 : 0.0;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
@@ -341,16 +366,22 @@ extension on _CandidateInterviewWorkspaceState {
                       gap: 14,
                     ),
                   ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 660,
-                      minHeight: 110,
+                  if (_live)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 660,
+                        minHeight: 110,
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: _answer(context),
+                      ),
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: _answer(context),
+                  if (!_live)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text('Join the interview to connect your audio.'),
                     ),
-                  ),
                   if (!_live && _liveMonitorAvailable)
                     const Text(
                       'Your assigned recruiter may watch your camera and listen to both speakers during this interview.',
@@ -379,6 +410,7 @@ extension on _CandidateInterviewWorkspaceState {
   }
 
   Widget? _questionBadge(BuildContext context, {bool focused = false}) {
+    if (!_live) return null;
     final count = lifecycle.snapshot?.questionCount;
     final number = lifecycle.exchange.number;
     if (count == null || number == null) return null;
@@ -407,15 +439,16 @@ extension on _CandidateInterviewWorkspaceState {
     liveRegion: true,
     child: LayoutBuilder(
       builder: (context, constraints) {
-        final text =
-            lifecycle.exchange.question ??
-            (_live &&
-                    lifecycle.snapshot?.questionNumber == null &&
-                    (lifecycle.snapshot?.questionCount ?? 0) > 0
-                ? 'All questions answered. Confirm when you have finished.'
-                : _live
-                ? 'Waiting for the interviewer…'
-                : 'Let’s get you connected.');
+        final text = !_live
+            ? _busy
+                  ? 'Connecting to your interview…'
+                  : 'Let’s get you connected.'
+            : lifecycle.exchange.question ??
+                  (lifecycle.snapshot?.conversationOutcome == 'IN_PROGRESS' &&
+                          lifecycle.snapshot?.questionNumber == null &&
+                          (lifecycle.snapshot?.questionCount ?? 0) > 0
+                      ? 'All questions answered. Confirm when you have finished.'
+                      : 'Waiting for the interviewer…');
         final style = (focused ? AppType.h2 : AppType.h1).style(
           context,
           color: _roomInk,
@@ -563,6 +596,41 @@ extension on _CandidateInterviewWorkspaceState {
     );
   }
 
+  List<Widget> _compactExpandedPanels(
+    BuildContext context,
+    double previewTop,
+    double previewBottom,
+    double footerHeight,
+  ) => [
+    Positioned(
+      left: 16,
+      right: 16,
+      top: 64,
+      height: previewTop - 68,
+      child: SingleChildScrollView(
+        key: const Key('expanded-question'),
+        child: Column(
+          children: [
+            if (_questionBadge(context, focused: true) case final badge?) badge,
+            const SizedBox(height: 6),
+            _questionText(focused: true),
+          ],
+        ),
+      ),
+    ),
+    Positioned(
+      left: 16,
+      right: 16,
+      bottom: footerHeight,
+      height: previewBottom - footerHeight - 4,
+      child: SingleChildScrollView(
+        key: const Key('expanded-answer'),
+        reverse: true,
+        child: _answer(context, focused: true),
+      ),
+    ),
+  ];
+
   List<Widget> _fullscreenPanels(BuildContext context, Size size, double edge) {
     final narrow = size.width <= 900;
     final short = size.height < 540;
@@ -570,7 +638,8 @@ extension on _CandidateInterviewWorkspaceState {
     final answerBottom = narrow ? (short ? 88.0 : 96.0) : 100.0;
     final answerHeight = short ? 50.0 : 200.0;
     final showAnswer =
-        lifecycle.exchange.answer.isNotEmpty || _answerPlaceholder.isNotEmpty;
+        _live &&
+        (lifecycle.exchange.answer.isNotEmpty || _answerPlaceholder.isNotEmpty);
     final questionHeight = showAnswer && short
         ? size.height - answerBottom - answerHeight - 30 - questionTop - 8
         : (size.height - questionTop - 60) * .4;
@@ -712,7 +781,7 @@ extension on _CandidateInterviewWorkspaceState {
                 child: media.adapter.buildPreview(),
               ),
             ),
-            if (focused && on)
+            if (focused && on && !compactExit)
               const IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -811,7 +880,7 @@ extension on _CandidateInterviewWorkspaceState {
               ),
             if (focused)
               Positioned(
-                top: compactExit ? 80 : 82,
+                top: compactExit ? 6 : 82,
                 left: compactExit ? 12 : edge,
                 child: TextButton(
                   focusNode: _previewControlFocus,

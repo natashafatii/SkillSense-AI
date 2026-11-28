@@ -12,6 +12,7 @@ import '../services/profile_service.dart';
 import '../models/candidate_profile.dart';
 import 'app_tooltip.dart';
 import 'candidate_avatar_image.dart';
+import 'sidebar_account_card.dart';
 import 'workspace_rail_layout.dart';
 
 class CandidateSideNav extends StatefulWidget {
@@ -507,236 +508,65 @@ class _CandidateSideNavState extends State<CandidateSideNav>
 
   // ── FOOTER USER PROFILE & SETTINGS TILES ─────────────────────────────────
   Widget _buildFooter() {
-    final isProfileActive = widget.currentRoute == '/candidate/profile';
-    const tealAccent = Color(0xFF2EE6C8);
-    if (!_isExpanded) {
-      // ── COLLAPSED FOOTER (MR Avatar) ──
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Column(
-          children: [
-            // Dynamic User Avatar Circle
-            ValueListenableBuilder<CandidateProfile?>(
-              valueListenable: ProfileService.currentProfileNotifier,
-              builder: (context, profile, child) {
-                final fn = profile?.user.firstName?.trim() ?? '';
-                final ln = profile?.user.lastName?.trim() ?? '';
-                final email = profile?.user.email.trim() ?? '';
-
-                return AppTooltip(
-                  message: fn.isNotEmpty
-                      ? '$fn $ln'.trim()
-                      : (email.isNotEmpty ? email : 'Account'),
-                  position: TooltipPosition.right,
-                  offset: 12.0,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: PointerGestureDetector(
-                      key: const Key('candidate-collapsed-profile'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _handleNavigation('/candidate/profile'),
-                      child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: isProfileActive
-                                    ? tealAccent.withValues(alpha: 0.12)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: isProfileActive
-                                    ? [
-                                        BoxShadow(
-                                          color: tealAccent.withValues(
-                                            alpha: 0.25,
-                                          ),
-                                          blurRadius: 8,
-                                          spreadRadius: 1,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: context.themeSurface(
-                                  const Color(0xFFE2F9F3),
-                                ),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFFA7F3D0),
-                                ),
-                              ),
-                              child: CandidateAvatarImage(
-                                profile: profile,
-                                initialsStyle: AppType.caption.style(
-                                  context,
-                                  color: context.themeForeground(
-                                    const Color(0xFF047857),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (isProfileActive)
-                              Positioned(
-                                left: 0,
-                                child: Container(
-                                  key: const Key(
-                                    'candidate-profile-active-seam',
-                                  ),
-                                  width: 3,
-                                  height: 22,
-                                  decoration: BoxDecoration(
-                                    color: tealAccent,
-                                    borderRadius: const BorderRadius.horizontal(
-                                      right: Radius.circular(3),
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: tealAccent.withValues(
-                                          alpha: 0.8,
-                                        ),
-                                        blurRadius: 4,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      );
-    }
-
-    // ── EXPANDED FOOTER (Divider, User Card) ──
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: EdgeInsets.fromLTRB(
+        _isExpanded ? 12 : 0,
+        0,
+        _isExpanded ? 12 : 0,
+        6,
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Divider(
-            color: context.themeOutline(const Color(0xFFE2E8F0)),
-            height: 1,
-            thickness: 1,
-          ),
-          const SizedBox(height: 10),
-
-          // User Card Row
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: PointerGestureDetector(
-              key: const Key('candidate-expanded-profile'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _handleNavigation('/candidate/profile'),
-              child: ValueListenableBuilder<CandidateProfile?>(
-                valueListenable: ProfileService.currentProfileNotifier,
-                builder: (context, profile, child) {
-                  final fn = profile?.user.firstName?.trim() ?? '';
-                  final ln = profile?.user.lastName?.trim() ?? '';
-                  final email = profile?.user.email.trim() ?? '';
-
-                  String name = '';
-                  if (fn.isNotEmpty || ln.isNotEmpty) {
-                    name = '$fn $ln'.trim();
-                  } else if (email.isNotEmpty) {
-                    final prefix = email.split('@').first;
-                    name = prefix.isNotEmpty
-                        ? prefix[0].toUpperCase() + prefix.substring(1)
-                        : email;
-                  }
-
-                  final displayName = name.isNotEmpty ? name : 'Candidate';
-
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: isProfileActive
-                          ? tealAccent.withValues(alpha: 0.08)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        if (isProfileActive)
-                          Container(
-                            width: 3,
-                            height: 22,
-                            margin: const EdgeInsets.only(right: 5),
-                            decoration: BoxDecoration(
-                              color: tealAccent,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: context.themeSurface(
-                              const Color(0xFFE2F9F3),
-                            ),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFA7F3D0)),
-                          ),
-                          child: CandidateAvatarImage(
-                            profile: profile,
-                            initialsStyle: AppType.caption.style(
-                              context,
-                              color: context.themeForeground(
-                                const Color(0xFF047857),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                displayName,
-                                style: AppType.caption.style(
-                                  context,
-                                  color: context.themeForeground(
-                                    TypographyColors.primary,
-                                  ),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (email.isNotEmpty)
-                                Text(
-                                  email,
-                                  style: AppType.caption.style(
-                                    context,
-                                    color: context.themeForeground(
-                                      TypographyColors.secondary,
-                                    ),
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+          if (_isExpanded) ...[
+            Divider(
+              color: context.themeOutline(const Color(0xFFE2E8F0)),
+              height: 1,
             ),
+            const SizedBox(height: 9),
+          ],
+          ValueListenableBuilder<CandidateProfile?>(
+            valueListenable: ProfileService.currentProfileNotifier,
+            builder: (context, profile, _) {
+              final first = profile?.user.firstName?.trim() ?? '';
+              final last = profile?.user.lastName?.trim() ?? '';
+              final email = profile?.user.email.trim() ?? '';
+              final fullName = '$first $last'.trim();
+              final prefix = email.split('@').first;
+              final name = fullName.isNotEmpty
+                  ? fullName
+                  : prefix.isNotEmpty
+                  ? prefix.characters.first.toUpperCase() +
+                        prefix.characters.skip(1).join()
+                  : 'Candidate';
+
+              return AppTooltip(
+                message: fullName.isNotEmpty
+                    ? fullName
+                    : email.isNotEmpty
+                    ? email
+                    : 'Account',
+                position: TooltipPosition.right,
+                offset: 12,
+                child: SidebarAccountCard(
+                  key: Key(
+                    _isExpanded
+                        ? 'candidate-expanded-profile'
+                        : 'candidate-collapsed-profile',
+                  ),
+                  name: name,
+                  email: email,
+                  accent: TypographyColors.candidateAccent,
+                  expanded: _isExpanded,
+                  selected: widget.currentRoute == '/candidate/profile',
+                  onTap: () => _handleNavigation('/candidate/profile'),
+                  avatar: (initialsStyle) => CandidateAvatarImage(
+                    profile: profile,
+                    initialsStyle: initialsStyle,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

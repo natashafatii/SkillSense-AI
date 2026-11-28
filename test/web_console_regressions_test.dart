@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skillsense_ai/models/application.dart';
 import 'package:skillsense_ai/models/interview.dart';
@@ -190,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(rail, findsNothing);
     expect(find.widgetWithText(Tab, 'Overview'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to interviews'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Interview list'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -263,40 +264,48 @@ void main() {
       'interview_session_id': 'session',
     });
     final service = _RecordingMetadataFixture();
-    await _show(
-      tester,
-      1200,
-      Scaffold(
-        body: SingleChildScrollView(
-          child: RecruiterInterviewDashboard(
-            service: service,
-            refreshVersion: 0,
-            review: RecruitmentReview(
-              application: Application(
-                id: 'application',
-                candidate: 'candidate',
-                candidateEmail: 'candidate@example.test',
-                job: 'job',
-                jobTitle: 'Engineer',
-                status: ApplicationStatus.interviewed,
-                createdAt: DateTime(2026),
-              ),
-              decision: null,
-              attempts: [interview],
-              interview: interview,
-              transcripts: null,
-              evaluations: null,
-              scores: ScoreHistory.fromJson({'history': []}),
-              actions: [],
-              feedback: [],
+    final scroll = ScrollController(keepScrollOffset: false);
+    addTearDown(scroll.dispose);
+    final evidence = Scaffold(
+      body: SingleChildScrollView(
+        controller: scroll,
+        child: RecruiterInterviewDashboard(
+          service: service,
+          refreshVersion: 0,
+          review: RecruitmentReview(
+            application: Application(
+              id: 'application',
+              candidate: 'candidate',
+              candidateEmail: 'candidate@example.test',
+              job: 'job',
+              jobTitle: 'Engineer',
+              status: ApplicationStatus.interviewed,
+              createdAt: DateTime(2026),
             ),
+            decision: null,
+            attempts: [interview],
+            interview: interview,
+            transcripts: null,
+            evaluations: null,
+            scores: ScoreHistory.fromJson({'history': []}),
+            actions: [],
+            feedback: [],
           ),
         ),
       ),
     );
+    final dashboard = Builder(
+      key: const PageStorageKey('review-camera-tab'),
+      builder: (context) {
+        // A review tab's ListView saves its scroll offset under its own key.
+        PageStorage.of(context).writeState(context, 65.0);
+        return evidence;
+      },
+    );
+    await _show(tester, 1200, dashboard);
     expect(find.text('Could not load the recording.'), findsOneWidget);
     expect(find.text('Interim report'), findsOneWidget);
-    expect(find.text('Facial expression analysis disabled'), findsOneWidget);
+    expect(find.text('Facial expressions'), findsNothing);
     expect(find.text('Phone visible · Insufficient coverage'), findsOneWidget);
     expect(find.text('Gaze away · Unavailable (uncalibrated)'), findsOneWidget);
     expect(find.text('No face observed · Review disabled'), findsOneWidget);
@@ -306,14 +315,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.text('Supported 0.5 s · Unmeasured 7.5 s'),
-      findsWidgets,
-    );
+    expect(find.text('Supported 0.5 s · Unmeasured 7.5 s'), findsWidgets);
     await tester.pump(const Duration(seconds: 15));
     await tester.pumpAndSettle();
     expect(find.text('Final report'), findsOneWidget);
-    expect(find.text('Facial expression analysis disabled'), findsOneWidget);
+    expect(find.text('Facial expressions'), findsNothing);
     expect(
       find.text('Phone visible · Measured, no event observed'),
       findsOneWidget,
@@ -333,6 +339,13 @@ void main() {
     await tester.tap(diagnostics);
     await tester.pumpAndSettle();
     expect(find.textContaining('worker unready (1)'), findsOneWidget);
+    expect(find.text('No face observed in 65 samples.'), findsOneWidget);
+    expect(
+      find.text(
+        'Phone detected in 23 samples (17 at episode entry confidence).',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
 
     final original = VideoPlayerPlatform.instance;
@@ -346,35 +359,63 @@ void main() {
     expect(find.byKey(const ValueKey('replay-video-frame')), findsOneWidget);
     expect(service.audioAccesses, 0);
     expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    service.audioOnly = true;
+    player.failNextInitialization = true;
+    await _show(tester, 1200, dashboard);
+    await tester.ensureVisible(find.byTooltip('Load recording').first);
+    await tester.tap(find.byTooltip('Load recording').first);
+    await tester.pumpAndSettle();
+
+    expect(service.audioAccesses, 2);
+    expect(player.source?.uri, 'https://recording.example.test/recording.wav');
+    expect(
+      find.text('Audio only. Video is unavailable for this attempt.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
-  test('video replay access accepts a signed ready or partial replay only', () async {
-    final client = Dio();
-    addTearDown(() => client.close(force: true));
-    var state = 'ready';
-    var ttl = 180;
-    const url = 'https://recording.example.test/replay.mp4?signature=fixture';
-    client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
-      expect(options.path, '/interviews/interview/replay/');
-      handler.resolve(Response(
-        requestOptions: options,
-        statusCode: 200,
-        data: {'state': state, 'expires_in': ttl, 'url': url},
+  test(
+    'video replay access accepts a signed ready or partial replay only',
+    () async {
+      final client = Dio();
+      addTearDown(() => client.close(force: true));
+      var state = 'ready';
+      var ttl = 180;
+      const url = 'https://recording.example.test/replay.mp4?signature=fixture';
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            expect(options.path, '/interviews/interview/replay/');
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {'state': state, 'expires_in': ttl, 'url': url},
+              ),
+            );
+          },
+        ),
+      );
+      final service = RecruitmentWorkflowService(
+        client: () async => client,
+        role: () => 'RECRUITER',
+      );
+      expect((await service.replayAccess('interview')).uri.toString(), url);
+      state = 'partial';
+      expect((await service.replayAccess('interview')).uri.toString(), url);
+      ttl = 0;
+      expect((await service.replayAccess('interview')).uri, isNull);
+      ttl = 180;
+      state = 'processing';
+      expect(await service.replayAccess('interview'), (
+        uri: null,
+        state: state,
       ));
-    }));
-    final service = RecruitmentWorkflowService(
-      client: () async => client,
-      role: () => 'RECRUITER',
-    );
-    expect((await service.replayAccess('interview')).uri.toString(), url);
-    state = 'partial';
-    expect((await service.replayAccess('interview')).uri.toString(), url);
-    ttl = 0;
-    expect((await service.replayAccess('interview')).uri, isNull);
-    ttl = 180;
-    state = 'processing';
-    expect(await service.replayAccess('interview'), (uri: null, state: state));
-  });
+    },
+  );
 
   for (final outcome in ['recovered', 'rejected', 'session changed']) {
     test('unread count retry when auth is $outcome', () async {
@@ -455,6 +496,7 @@ class _ReviewNavigationFixture extends RecruitmentWorkflowService {
 class _RecordingMetadataFixture extends RecruitmentWorkflowService {
   int requests = 0;
   int audioAccesses = 0;
+  bool audioOnly = false;
   final reportSessions = <String>[];
 
   @override
@@ -462,8 +504,10 @@ class _RecordingMetadataFixture extends RecruitmentWorkflowService {
     String interviewId, {
     CancelToken? cancelToken,
   }) async => (
-    uri: Uri.parse('https://recording.example.test/replay.mp4'),
-    state: 'ready',
+    uri: audioOnly
+        ? null
+        : Uri.parse('https://recording.example.test/replay.mp4'),
+    state: audioOnly ? 'unavailable' : 'ready',
   );
 
   @override
@@ -472,7 +516,10 @@ class _RecordingMetadataFixture extends RecruitmentWorkflowService {
     CancelToken? cancelToken,
   }) async {
     audioAccesses++;
-    return (uri: null, reason: null);
+    return (
+      uri: Uri.parse('https://recording.example.test/recording.wav'),
+      reason: null,
+    );
   }
 
   @override
@@ -541,7 +588,11 @@ class _RecordingMetadataFixture extends RecruitmentWorkflowService {
             },
             'drop_reasons': {'worker_unready': 1},
             'terminal_reasons': <String, int>{},
-            'signal_samples': null,
+            'signal_samples': {
+              'phone_detected': 23,
+              'phone_at_entry_confidence': 17,
+              'no_face': 65,
+            },
           },
         },
         'observations': [],
@@ -566,6 +617,8 @@ class _RecordingMetadataFixture extends RecruitmentWorkflowService {
 
 class _ReplayVideoFixture extends VideoPlayerPlatform {
   DataSource? source;
+  bool failNextInitialization = false;
+  int nextId = 0;
 
   @override
   Future<void> init() async {}
@@ -573,17 +626,28 @@ class _ReplayVideoFixture extends VideoPlayerPlatform {
   @override
   Future<int> createWithOptions(VideoCreationOptions options) async {
     source = options.dataSource;
-    return 1;
+    return ++nextId;
   }
 
   @override
-  Stream<VideoEvent> videoEventsFor(int playerId) => Stream.value(
-    VideoEvent(
-      eventType: VideoEventType.initialized,
-      duration: const Duration(minutes: 5),
-      size: const Size(640, 360),
-    ),
-  );
+  Stream<VideoEvent> videoEventsFor(int playerId) {
+    if (failNextInitialization) {
+      failNextInitialization = false;
+      return Stream.error(
+        PlatformException(
+          code: 'connection_reset',
+          message: 'Connection reset',
+        ),
+      );
+    }
+    return Stream.value(
+      VideoEvent(
+        eventType: VideoEventType.initialized,
+        duration: const Duration(minutes: 5),
+        size: source!.uri!.endsWith('.wav') ? Size.zero : const Size(640, 360),
+      ),
+    );
+  }
 
   @override
   Widget buildViewWithOptions(VideoViewOptions options) =>

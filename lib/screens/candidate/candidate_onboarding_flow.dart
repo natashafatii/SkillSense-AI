@@ -786,12 +786,14 @@ class _JobMatchRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: GoogleFonts.publicSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: context.themeForeground(AppColors.textDark),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.publicSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: context.themeForeground(AppColors.textDark),
+                ),
               ),
             ),
             Text(
@@ -871,12 +873,14 @@ class _ScoreRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: GoogleFonts.publicSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: context.themeForeground(AppColors.textDark),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.publicSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: context.themeForeground(AppColors.textDark),
+                ),
               ),
             ),
             Container(

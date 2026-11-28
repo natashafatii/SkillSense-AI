@@ -1,7 +1,16 @@
+import 'dart:convert';
 import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 
 import 'package:clerk_auth/clerk_auth.dart' as clerk;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'api_client.dart';
+import 'android_link_policy.dart';
+import 'native_oauth_attempt.dart';
 import 'auth_service_interface.dart';
 import 'clerk_config_stub.dart' if (dart.library.io) 'clerk_config_native.dart';
 
@@ -16,6 +25,10 @@ AuthServiceInterface createAuthService() => AuthServiceNative();
 class AuthServiceNative
     implements
         AuthServiceInterface,
+        GoogleOAuthService,
+        GoogleSignInService,
+        NativeOAuthCallbackService,
+        NativeOAuthRecoveryService,
         GoogleEmailVerification,
         EmailVerificationService {
   @override
@@ -61,6 +74,17 @@ class AuthServiceNative
     final config = createClerkAuthConfig(publishableKey: publishableKey);
     _auth = clerk.Auth(config: config);
     await _auth!.initialize();
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final saved = prefs.getString(_attemptKey);
+      if (saved != null) {
+        final attempt = NativeOAuthAttempt.decode(saved);
+        if (attempt.validAt(DateTime.now()) && !isSignedIn) _attempt = attempt;
+      }
+    } catch (_) {
+      // Corrupt/old attempts cannot authorize a callback.
+    }
+    if (_attempt == null) await prefs.remove(_attemptKey);
 
     // Seed the initial auth state.
     _authStreamController.add(isSignedIn);
@@ -79,6 +103,7 @@ class AuthServiceNative
 
   @override
   Future<SignInResult> login(String email, String password) async {
+    await _clearAttempt();
     await _requireAuth.attemptSignIn(
       strategy: clerk.Strategy.password,
       identifier: email,
@@ -113,6 +138,7 @@ class AuthServiceNative
 
   @override
   Future<void> requestPasswordReset(String email) async {
+    await _clearAttempt();
     await _requireAuth.attemptSignIn(
       strategy: clerk.Strategy.resetPasswordEmailCode,
       identifier: email,
@@ -148,6 +174,7 @@ class AuthServiceNative
     String? companyName,
     required String role,
   }) async {
+    await _clearAttempt();
     final metadata = <String, dynamic>{'role': role};
     if (companyName != null && companyName.trim().isNotEmpty) {
       metadata['company_name'] = companyName.trim();
@@ -180,6 +207,7 @@ class AuthServiceNative
 
   @override
   Future<void> signOut() async {
+    await _clearAttempt();
     await _requireAuth.signOut();
     _authStreamController.add(false);
   }
@@ -228,4 +256,272 @@ class AuthServiceNative
 
   @override
   Stream<bool> get authStateChanges => _authStreamController.stream;
+
+  static const _attemptKey = 'skillsense_native_oauth_attempt';
+  NativeOAuthAttempt? _attempt;
+  String? _callbackToken;
+  @override
+  bool get isGoogleCallback => _callbackToken != null;
+  @override
+  bool get pendingGoogleSignIn => _attempt?.signIn == true;
+  @override
+  String? get pendingGoogleRole => _attempt?.role;
+
+  Future<Map<String, dynamic>?> _handoff(
+    String action,
+    NativeOAuthAttempt attempt,
+  ) async {
+    final proof = attempt.returnProof;
+    final origin = AndroidLinkPolicy(ApiClient.baseUrl).origin;
+    if (!Platform.isAndroid || proof == null || origin.scheme != 'https') {
+      return null;
+    }
+    final client = http.Client();
+    final request =
+        http.Request('POST', origin.replace(path: '/oauth/android/handoff'))
+          ..followRedirects = false
+          ..headers.addAll({
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          })
+          ..body = jsonEncode({
+            'action': action,
+            'state': attempt.nonce,
+            'proof': proof,
+          });
+    try {
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode != 200) return null;
+      final value = jsonDecode(response.body);
+      return value is Map<String, dynamic> ? value : null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  @override
+  Future<bool> recoverGoogleCallback() async {
+    final attempt = _attempt;
+    if (attempt == null ||
+        attempt.consumed ||
+        isSignedIn ||
+        !attempt.validAt(DateTime.now()) ||
+        (attempt.signIn ? _auth?.signIn?.id : _auth?.signUp?.id) !=
+            attempt.authId) {
+      return false;
+    }
+    final result = await _handoff('claim', attempt);
+    final nonce = result?['nonce'];
+    if (!identical(_attempt, attempt) ||
+        nonce is! String ||
+        nonce.isEmpty ||
+        nonce.length > 4096) {
+      return false;
+    }
+    return acceptGoogleCallback(
+      AndroidLinkPolicy(ApiClient.baseUrl).origin.replace(
+        path: '/oauth/android/callback',
+        queryParameters: {
+          'state': attempt.nonce,
+          'rotating_token_nonce': nonce,
+        },
+      ),
+    );
+  }
+
+  Future<void> _clearAttempt() async {
+    final previous = _attempt;
+    _attempt = null;
+    _callbackToken = null;
+    await (await SharedPreferences.getInstance()).remove(_attemptKey);
+    if (previous != null) unawaited(_handoff('clear', previous));
+  }
+
+  @override
+  void clearGoogleRedirect() {
+    unawaited(_clearAttempt());
+  }
+
+  @override
+  Future<void> startGoogleSignIn({String? role}) =>
+      _startGoogle(signIn: true, role: role);
+  @override
+  Future<void> startGoogleSignUp({required String role, String? companyName}) =>
+      _startGoogle(signIn: false, role: role, companyName: companyName);
+
+  Future<void> _startGoogle({
+    required bool signIn,
+    String? role,
+    String? companyName,
+  }) async {
+    await _clearAttempt();
+    final policy = AndroidLinkPolicy(ApiClient.baseUrl);
+    if (policy.origin.scheme != 'https') {
+      throw StateError('Google authentication requires an HTTPS API host.');
+    }
+    final seed = NativeOAuthAttempt.create(
+      authId: '',
+      signIn: signIn,
+      role: role,
+    );
+    final redirect = policy.origin.replace(
+      path: '/oauth/android/callback',
+      queryParameters: {'state': seed.nonce},
+    );
+    var failure = 'Could not start Google authentication. Please try again.';
+    try {
+      final auth = _requireAuth;
+      if (signIn) {
+        await auth.oauthSignIn(
+          strategy: clerk.Strategy.oauthGoogle,
+          redirect: redirect,
+        );
+      } else {
+        // This SDK version omits redirect_url from attemptSignUp's OAuth
+        // create request. Use its public Frontend API adapter so the Clerk
+        // client, metadata and callback all belong to the same attempt.
+        await auth.fetchApiResponse(
+          '/client/sign_ups',
+          params: {
+            'strategy': clerk.Strategy.oauthGoogle.toString(),
+            'redirect_url': redirect.toString(),
+            'unsafe_metadata': jsonEncode({
+              'role': role,
+              if (companyName?.trim().isNotEmpty == true)
+                'company_name': companyName!.trim(),
+            }),
+          },
+        );
+      }
+      final id = signIn ? auth.signIn?.id : auth.signUp?.id;
+      final url = signIn
+          ? auth
+                .signIn
+                ?.firstFactorVerification
+                ?.externalVerificationRedirectUrl
+          : auth
+                .signUp
+                ?.verifications[clerk.Field.externalAccount]
+                ?.externalVerificationRedirectUrl;
+      final authorization = Uri.tryParse(url ?? '');
+      if (id == null ||
+          id.isEmpty ||
+          authorization == null ||
+          authorization.scheme != 'https' ||
+          authorization.host.isEmpty ||
+          authorization.userInfo.isNotEmpty) {
+        failure =
+            'Google did not return a browser sign-in link. Please try again.';
+        throw StateError(failure);
+      }
+      _attempt = NativeOAuthAttempt(
+        nonce: seed.nonce,
+        createdAt: seed.createdAt,
+        authId: id,
+        signIn: signIn,
+        role: role,
+        returnProof: seed.returnProof,
+      );
+      await (await SharedPreferences.getInstance()).setString(
+        _attemptKey,
+        _attempt!.encode(),
+      );
+      final registeredAttempt = _attempt!;
+      await _handoff('register', registeredAttempt);
+      if (!identical(_attempt, registeredAttempt)) return;
+      failure =
+          'Could not open the system browser. Check that a browser is enabled and try again.';
+      if (!await launchUrl(
+        authorization,
+        mode: LaunchMode.externalApplication,
+      )) {
+        throw StateError('Unable to open the system browser.');
+      }
+    } catch (_) {
+      await _clearAttempt();
+      throw StateError(failure);
+    }
+  }
+
+  @override
+  Future<bool> acceptGoogleCallback(Uri uri) async {
+    final attempt = _attempt;
+    if (!AndroidLinkPolicy(ApiClient.baseUrl).isCallback(uri) ||
+        attempt == null ||
+        !attempt.consume(
+          uri,
+          signedIn: isSignedIn,
+          currentAuthId: attempt.signIn ? _auth?.signIn?.id : _auth?.signUp?.id,
+        )) {
+      return false;
+    }
+    // Consume durable state before any exchange; process death cannot replay it.
+    await (await SharedPreferences.getInstance()).remove(_attemptKey);
+    // Another login/sign-out can have cleared/replaced the attempt during I/O.
+    if (!identical(_attempt, attempt) || isSignedIn) return false;
+    _callbackToken = uri.queryParameters['rotating_token_nonce'];
+    unawaited(_handoff('clear', attempt));
+    return true;
+  }
+
+  @override
+  Future<List<String>> completeGoogleSignUp(Map<String, String> fields) async {
+    final attempt = _attempt;
+    if (attempt == null ||
+        !attempt.consumed ||
+        !attempt.validAt(DateTime.now())) {
+      throw StateError('Google authentication expired. Please start again.');
+    }
+    await (await SharedPreferences.getInstance()).remove(_attemptKey);
+    final token = _callbackToken;
+    _callbackToken = null;
+    try {
+      if (token != null) {
+        // The SDK helper prefers any sign-in object over the sign-up object.
+        // Send the nonce only to the exact object that this callback consumed.
+        final auth = _requireAuth;
+        final currentId = attempt.signIn ? auth.signIn?.id : auth.signUp?.id;
+        if (currentId != attempt.authId) {
+          throw StateError('Google authentication expired.');
+        }
+        final collection = attempt.signIn ? 'sign_ins' : 'sign_ups';
+        await auth.fetchApiResponse(
+          '/client/$collection/${Uri.encodeComponent(attempt.authId)}',
+          method: clerk.HttpMethod.get,
+          params: {'rotating_token_nonce': token},
+        );
+      }
+      if (attempt.signIn && _requireAuth.signIn?.isTransferable == true) {
+        throw StateError('Please register this Google account first.');
+      }
+      if (!attempt.signIn) {
+        await _requireAuth.transfer();
+        if (!isSignedIn && fields.isNotEmpty) {
+          await _requireAuth.attemptSignUp(
+            strategy: clerk.Strategy.oauthGoogle,
+            firstName: fields['first_name'],
+            lastName: fields['last_name'],
+            username: fields['username'],
+          );
+        }
+        final missing =
+            _requireAuth.signUp?.missingFields.map((f) => f.name).toList() ??
+            <String>[];
+        if (!isSignedIn && missing.isNotEmpty) return missing;
+      }
+      await _validateCompletedSession();
+      return [];
+    } catch (error) {
+      await _clearAttempt();
+      if (error is RoleMismatchException) rethrow;
+      throw StateError(
+        'Google authentication could not complete. Please start again.',
+      );
+    }
+  }
 }

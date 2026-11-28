@@ -249,53 +249,6 @@ class _DeckColors {
       type.at(typeStep, color: color ?? ink);
 }
 
-class _DeckBackdrop extends CustomPainter {
-  const _DeckBackdrop(this.dark);
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    void glow(double x, double y, double width, double height, Color color) {
-      canvas.save();
-      canvas.translate(size.width * x, size.height * y);
-      canvas.scale(size.width * width, size.height * height);
-      final paint = Paint()
-        ..shader = RadialGradient(
-          colors: [color, color.withValues(alpha: 0)],
-        ).createShader(const Rect.fromLTWH(-1, -1, 2, 2));
-      canvas.drawCircle(Offset.zero, 1, paint);
-      canvas.restore();
-    }
-
-    if (bounds.isEmpty) return;
-    glow(
-      .82,
-      -.08,
-      .46 * .65,
-      .34 * .65,
-      dark ? const Color(0x2B5B8CFF) : const Color(0x242E63F0),
-    );
-    glow(
-      -.06,
-      .46,
-      .36 * .6,
-      .30 * .6,
-      dark ? const Color(0x1F7C7AF5) : const Color(0x1A6C5CE7),
-    );
-    glow(
-      .60,
-      1.12,
-      .50 * .60,
-      .36 * .60,
-      dark ? const Color(0x1A2563EB) : const Color(0x142E63F0),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_DeckBackdrop oldDelegate) => oldDelegate.dark != dark;
-}
-
 class _DeckIcon extends StatelessWidget {
   const _DeckIcon(this.name, {this.color, this.size = 18});
   final String name;

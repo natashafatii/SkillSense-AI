@@ -361,11 +361,15 @@ class _FeedbackReviewPanelState extends State<FeedbackReviewPanel> {
                           'Public practice suggestions — one per line, up to 10',
                     ),
                   ),
-                  CheckboxListTile(
-                    value: acknowledged,
-                    onChanged: (v) => setState(() => acknowledged = v == true),
-                    title: const Text(
-                      'I understand this guidance will be visible to the candidate when released.',
+                  Material(
+                    color: Colors.transparent,
+                    child: CheckboxListTile(
+                      value: acknowledged,
+                      onChanged: (v) =>
+                          setState(() => acknowledged = v == true),
+                      title: const Text(
+                        'I understand this guidance will be visible to the candidate when released.',
+                      ),
                     ),
                   ),
                   FilledButton(

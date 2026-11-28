@@ -114,10 +114,9 @@ class _HomeDashboard extends StatelessWidget {
 
   int? get _profileCompletion {
     if (profileError != null || profile == null) return null;
-    final items = _profileReadinessItems();
-    if (items.isEmpty) return null;
-    return (items.where((item) => item.complete).length * 100 / items.length)
-        .round();
+    // Use the serializer's completion contract, as profile settings does.
+    // The checklist is guidance, not a second completion algorithm.
+    return profile!.completionPercentage;
   }
 
   bool get _profileComplete =>

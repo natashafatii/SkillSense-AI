@@ -76,10 +76,38 @@ class ProfileService {
         nested['last_name'] != null;
   }
 
-  static String? resolveRecruiterProfileImageUrl(String? url) {
+  static String? resolveRecruiterProfileImageUrl(String? url, {int? pixels}) {
     if (url == null || url.trim().isEmpty) return null;
     final parsed = Uri.tryParse(url.trim());
     if (parsed == null) return null;
+    if (pixels != null && pixels > 0 && parsed.scheme == 'https') {
+      if (parsed.host == 'img.clerk.com') {
+        return parsed
+            .replace(
+              queryParameters: {
+                ...parsed.queryParameters,
+                'width': '$pixels',
+                'height': '$pixels',
+                'fit': 'crop',
+                'quality': '95',
+              },
+            )
+            .toString();
+      }
+      if (RegExp(r'^lh\d+\.googleusercontent\.com$').hasMatch(parsed.host)) {
+        final sizeSuffix = RegExp(r'=s\d+(?=-|$)');
+        if (sizeSuffix.hasMatch(parsed.path)) {
+          return parsed
+              .replace(path: parsed.path.replaceFirst(sizeSuffix, '=s$pixels'))
+              .toString();
+        }
+        return parsed
+            .replace(
+              queryParameters: {...parsed.queryParameters, 'sz': '$pixels'},
+            )
+            .toString();
+      }
+    }
     if (parsed.hasScheme) return parsed.toString();
     final base = Uri.parse(ApiClient.baseUrl);
     final origin = base.replace(path: '/', query: null, fragment: null);

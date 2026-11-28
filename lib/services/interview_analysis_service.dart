@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import '../models/interview_analysis_contract.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 /// Uses the existing Clerk SDK token supplier/interceptor; no token cache or
 /// independent refresh mechanism. Uses the reviewed G01–G14 contract.
@@ -27,7 +29,9 @@ class InterviewAnalysisService {
   }) async {
     requireInterviewIdentity(sessionId);
     if (!contractConfirmed) {
-      throw StateError('Interview Analysis requires backend B1 contract confirmation.');
+      throw StateError(
+        'Interview Analysis requires backend B1 contract confirmation.',
+      );
     }
     final dio = await _client();
     try {
@@ -62,7 +66,11 @@ class InterviewAnalysisService {
         'ws-ticket',
         post: true,
         refreshSessionToken: purpose == SocketPurpose.publisher,
-        data: {'purpose': purpose.name},
+        data: {
+          'purpose': purpose.name,
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            'transport': 'android',
+        },
         cancelToken: cancelToken,
       ),
     ),

@@ -133,14 +133,15 @@ class _CheckEmailScreenWebState extends State<CheckEmailScreenWeb> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            WebAuthLeftPanel(
-                              eyebrow: AppConstants.checkEmailWebEyebrow,
-                              headline: AppConstants.checkEmailWebHeadline,
-                              body: AppConstants.checkEmailWebBody,
-                              point1: AppConstants.checkEmailWebPoint1,
-                              point2: AppConstants.checkEmailWebPoint2,
-                              point3: AppConstants.checkEmailWebPoint3,
-                            ),
+                            if (constraints.maxWidth >= 900)
+                              WebAuthLeftPanel(
+                                eyebrow: AppConstants.checkEmailWebEyebrow,
+                                headline: AppConstants.checkEmailWebHeadline,
+                                body: AppConstants.checkEmailWebBody,
+                                point1: AppConstants.checkEmailWebPoint1,
+                                point2: AppConstants.checkEmailWebPoint2,
+                                point3: AppConstants.checkEmailWebPoint3,
+                              ),
                             Expanded(
                               child: Center(
                                 child: Padding(

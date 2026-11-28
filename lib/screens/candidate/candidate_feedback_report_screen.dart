@@ -40,6 +40,7 @@ class _CandidateFeedbackReportScreenState
   Timer? _refresh;
   final int _session = SessionScope.generation;
   String? _selectedInterviewId;
+  String _practiceQuery = '';
   final _practised = <(String, int), Set<String>>{};
   final _reportAnchor = GlobalKey();
 
@@ -95,6 +96,7 @@ class _CandidateFeedbackReportScreenState
       _data = null;
       _loading = false;
       _practised.clear();
+      _practiceQuery = '';
       _selectedInterviewId = null;
       _error = 'Your session changed. Sign in again to view feedback.';
     });
@@ -393,7 +395,10 @@ class _CandidateFeedbackReportScreenState
         child: InkWell(
           key: ValueKey(row.interviewId),
           onTap: () {
-            setState(() => _selectedInterviewId = row.interviewId);
+            setState(() {
+              _selectedInterviewId = row.interviewId;
+              _practiceQuery = '';
+            });
             if (scrollToReport) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (_reportAnchor.currentContext case final anchor?) {
@@ -576,6 +581,8 @@ class _CandidateFeedbackReportScreenState
         if (date != null) date.replaceAll(' ', '\u00a0'),
       ].join(' · '),
       practised: _practised[key] ?? const {},
+      practiceQuery: _practiceQuery,
+      onPracticeQueryChanged: (value) => setState(() => _practiceQuery = value),
       onPractised: (id, value) {
         setState(() {
           final items = _practised.putIfAbsent(key, () => {});
@@ -641,5 +648,4 @@ class _CandidateFeedbackReportScreenState
       ),
     );
   }
-
 }

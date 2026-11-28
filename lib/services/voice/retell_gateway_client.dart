@@ -27,6 +27,11 @@ abstract interface class GatewayMedia {
   Future<void> close();
 }
 
+/// Optional borrowed track identifiers; never ownership of the call's media.
+abstract interface class GatewayMonitorMedia {
+  ({String microphone, String agent})? get monitorTracks;
+}
+
 /// Retell's documented native v3 gateway protocol. Never creates a provider call.
 /// A reconnect reuses the exact call credential; Django alone may replace it.
 class GatewayRetellVoiceClient
@@ -46,6 +51,12 @@ class GatewayRetellVoiceClient
   int _inFlight = 0;
   @override
   bool get supported => !_disposed;
+  ({String microphone, String agent})? get monitorTracks {
+    final media = _current?.media;
+    return media is GatewayMonitorMedia
+        ? (media as GatewayMonitorMedia).monitorTracks
+        : null;
+  }
 
   @override
   Future<void> start(

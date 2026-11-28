@@ -147,21 +147,33 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return DateTime(n.year, n.month, n.day + 1);
   }
 
-  DateTime get _start => _end.subtract(Duration(days: _weeks * 7));
-  bool _inPeriod(DateTime? d) =>
-      d != null && !d.isBefore(_start) && d.isBefore(_end);
+  DateTime _calendarDaysFrom(DateTime date, int days) =>
+      DateTime(date.year, date.month, date.day + days);
+
+  DateTime get _start => _calendarDaysFrom(_end, -_weeks * 7);
+  bool _inPeriod(DateTime? date) => _inRange(date, _start, _end);
+  bool _inRange(DateTime? date, DateTime start, DateTime end) =>
+      date != null && !date.isBefore(start) && date.isBefore(end);
+
   List<Application> get _cohort => _applications
       .where((a) => (_job == null || a.job == _job) && _inPeriod(a.createdAt))
       .toList();
-  List<Interview> get _attempts {
+
+  List<Interview> get _jobAttempts {
     final ids = _applications
         .where((a) => _job == null || a.job == _job)
         .map((a) => a.id)
         .toSet();
-    return _interviews
-        .where((i) => ids.contains(i.applicationId) && _inPeriod(i.scheduledAt))
-        .toList();
+    return _interviews.where((i) => ids.contains(i.applicationId)).toList();
   }
+
+  // A fixed appointment has a scheduled time. A flexible invitation is
+  // available from creation and may be completed well before its deadline.
+  DateTime? _bookingDate(Interview interview) =>
+      interview.scheduledAt ??
+      (interview.isFlexible && interview is RecruiterInterview
+          ? interview.createdAt ?? interview.deadlineAt
+          : interview.deadlineAt);
 
   Set<String> get _interviewed =>
       _interviews.where(_completed).map((i) => i.applicationId).toSet();
@@ -283,16 +295,26 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       child: LayoutBuilder(
         builder: (context, box) {
           final narrow = box.maxWidth < 690;
-          final completed =
-              _injected?.interviewsRun ?? _attempts.where(_completed).length;
-          final booked = _attempts.length;
+          final jobAttempts = _jobAttempts;
+          final booked = jobAttempts
+              .where((i) => _inPeriod(_bookingDate(i)))
+              .toList();
+          final completions = jobAttempts
+              .where((i) => _completed(i) && _inPeriod(i.completedAt))
+              .toList();
+          final completed = _injected?.interviewsRun ?? completions.length;
+          final completedBookings = booked
+              .where(
+                (i) => _completed(i) && i.completedAt?.isBefore(_end) == true,
+              )
+              .length;
           final heading = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Recruiting analytics', style: context.text.headlineLarge),
               const SizedBox(height: 8),
               Text(
-                '${_date(_start)}–${_date(_end.subtract(const Duration(days: 1)))} ${_end.subtract(const Duration(days: 1)).year}',
+                '${_date(_start)}–${_date(_calendarDaysFrom(_end, -1))} ${_calendarDaysFrom(_end, -1).year}',
                 style: _style(AppType.caption, color: _muted),
               ),
             ],
@@ -369,8 +391,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
                 _kpi(
                   'Interview completion',
-                  booked == 0 ? '—' : '${(completed / booked * 100).round()}%',
-                  '$completed of $booked booked',
+                  booked.isEmpty
+                      ? '—'
+                      : '${(completedBookings / booked.length * 100).round()}%',
+                  '$completedBookings of ${booked.length} booked',
                   Icons.check_circle_outline,
                   highlight: true,
                 ),
@@ -385,7 +409,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               if (narrow) ...[
                 _pipeline(),
                 const SizedBox(height: 14),
-                _activity(),
+                _activity(booked, completions),
               ] else
                 IntrinsicHeight(
                   child: Row(
@@ -393,7 +417,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     children: [
                       Expanded(flex: 100, child: _pipeline()),
                       const SizedBox(width: 14),
-                      Expanded(flex: 115, child: _activity()),
+                      Expanded(
+                        flex: 115,
+                        child: _activity(booked, completions),
+                      ),
                     ],
                   ),
                 ),
@@ -401,14 +428,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               if (box.maxWidth < 850) ...[
                 _roles(),
                 const SizedBox(height: 14),
-                _distribution(),
+                _distribution(completions),
               ] else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: _roles()),
                     const SizedBox(width: 14),
-                    Expanded(child: _distribution()),
+                    Expanded(child: _distribution(completions)),
                   ],
                 ),
             ],
@@ -429,9 +456,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final menuText = dark ? const Color(0xFFE7ECF6) : _text;
     return Theme(
       data: Theme.of(context).copyWith(
-        hoverColor: dark
-            ? const Color(0xFF24334A)
-            : const Color(0xFFF1F5F9),
+        hoverColor: dark ? const Color(0xFF24334A) : const Color(0xFFF1F5F9),
         popupMenuTheme: PopupMenuThemeData(
           color: menuSurface,
           surfaceTintColor: Colors.transparent,
@@ -439,9 +464,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           elevation: dark ? 14 : 8,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: dark ? const Color(0xFF34445F) : _edge,
-            ),
+            side: BorderSide(color: dark ? const Color(0xFF34445F) : _edge),
           ),
           textStyle: AppType.caption.style(context, color: menuText),
         ),
@@ -472,7 +495,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(caption, style: _style(AppType.caption, color: _muted)),
+                    Text(
+                      caption,
+                      style: _style(AppType.caption, color: _muted),
+                    ),
                     Text(
                       value,
                       maxLines: 2,
@@ -489,6 +515,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     );
   }
+
   Widget _icon(IconData icon, double size) => Container(
     width: size,
     height: size,
@@ -734,18 +761,19 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  Widget _activity() {
+  Widget _activity(List<Interview> booked, List<Interview> completed) {
     final bins = List.generate(_weeks, (index) {
-      final start = _start.add(Duration(days: index * 7));
-      final end = start.add(const Duration(days: 7));
-      final rows = _attempts.where(
-        (i) => !i.scheduledAt!.isBefore(start) && i.scheduledAt!.isBefore(end),
+      final start = _calendarDaysFrom(_start, index * 7);
+      final end = _calendarDaysFrom(start, 7);
+      return (
+        _date(start),
+        booked.where((i) => _inRange(_bookingDate(i), start, end)).length,
+        completed.where((i) => _inRange(i.completedAt, start, end)).length,
       );
-      return (_date(start), rows.length, rows.where(_completed).length);
     });
     return _panel(
       'Interview activity',
-      'Interview attempts by scheduled week',
+      'Fixed appointments, flexible invitations, and completions by week',
       Column(
         children: [
           if (MediaQuery.sizeOf(context).width < 1000)
@@ -767,7 +795,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
           _note(
             _activityDetail ??
-                '${_attempts.length} booked · ${_attempts.where(_completed).length} completed in this period.',
+                '${booked.length} booked · ${completed.length} completed in this period.',
           ),
         ],
       ),
@@ -1036,9 +1064,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  Widget _distribution() {
-    final scores = _attempts
-        .where(_completed)
+  Widget _distribution(List<Interview> completed) {
+    final scores = completed
         .map((i) => _scores[i.id])
         .whereType<double>()
         .toList();

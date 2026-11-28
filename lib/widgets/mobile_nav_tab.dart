@@ -11,6 +11,7 @@ class MobileNavTab extends StatelessWidget {
     required this.selected,
     required this.accent,
     this.menuOpen = false,
+    this.uniformLabels = false,
   });
 
   final IconData icon;
@@ -18,6 +19,7 @@ class MobileNavTab extends StatelessWidget {
   final bool selected;
   final Color accent;
   final bool menuOpen;
+  final bool uniformLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +52,10 @@ class MobileNavTab extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 180),
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      margin: EdgeInsets.symmetric(
+        horizontal: uniformLabels ? 1 : 4,
+        vertical: 3,
+      ),
       decoration: BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(14),
@@ -77,24 +82,47 @@ class MobileNavTab extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(3, 4, 3, 0),
+            padding: EdgeInsets.fromLTRB(
+              uniformLabels ? 0 : 3,
+              4,
+              uniformLabels ? 0 : 3,
+              0,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: selected ? 17 : 16, color: color),
+                Icon(
+                  icon,
+                  size: uniformLabels || selected ? 17 : 16,
+                  color: color,
+                ),
                 const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
+                if (uniformLabels)
+                  Text(
                     label,
-                    maxLines: 1,
-                    style: AppType.nav.style(
-                      context,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
                       color: color,
-                      weight: selected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: AppType.nav.style(
+                        context,
+                        color: color,
+                        weight: selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

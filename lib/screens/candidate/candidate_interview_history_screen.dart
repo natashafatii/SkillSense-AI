@@ -469,7 +469,7 @@ class _CandidateInterviewHistoryScreenState
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(_sort.label),
+                Expanded(child: Text(_sort.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 const Icon(Icons.expand_more, size: 18),
               ],
             ),

@@ -77,8 +77,8 @@ class RoleSelectionScreenMobile extends StatelessWidget {
                           child: Column(
                             children: [
                               // Logo + Wordmark
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment: WrapAlignment.center,
                                 children: [
                                   SvgPicture.asset(
                                     'assets/images/logo.svg',
@@ -225,7 +225,7 @@ class RoleSelectionScreenMobile extends StatelessWidget {
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
-                                        'One account can hold both roles — recruiters who also apply to jobs switch from the workspace menu.',
+                                        'Choose the role registered for your account. Each account has one role.',
                                         style: GoogleFonts.inter(
                                           fontSize: 12,
                                           color: context.themeForeground(
@@ -301,6 +301,11 @@ class RoleSelectionScreenMobile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 24),
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(context).pushNamed('/admin/login'),
+                            child: const Text('Admin sign in'),
+                          ),
                           PointerGestureDetector(
                             onTap: onSignUpTap,
                             child: RichText(

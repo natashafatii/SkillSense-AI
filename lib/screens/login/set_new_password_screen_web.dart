@@ -120,14 +120,15 @@ class _SetNewPasswordScreenWebState extends State<SetNewPasswordScreenWeb> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // LEFT PANEL
-                            WebAuthLeftPanel(
-                              eyebrow: AppConstants.setPasswordWebEyebrow,
-                              headline: AppConstants.setPasswordWebHeadline,
-                              body: AppConstants.setPasswordWebBody,
-                              point1: 'Signing in as ${widget.email}',
-                              point2: AppConstants.setPasswordWebPoint2,
-                              point3: AppConstants.setPasswordWebPoint3,
-                            ),
+                            if (constraints.maxWidth >= 900)
+                              WebAuthLeftPanel(
+                                eyebrow: AppConstants.setPasswordWebEyebrow,
+                                headline: AppConstants.setPasswordWebHeadline,
+                                body: AppConstants.setPasswordWebBody,
+                                point1: 'Signing in as ${widget.email}',
+                                point2: AppConstants.setPasswordWebPoint2,
+                                point3: AppConstants.setPasswordWebPoint3,
+                              ),
 
                             // RIGHT PANEL
                             Expanded(
@@ -536,12 +537,14 @@ class _RuleChip extends StatelessWidget {
       children: [
         Icon(met ? Icons.check : Icons.circle_outlined, size: 13, color: color),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-            color: color,
+        Flexible(
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: color,
+            ),
           ),
         ),
       ],

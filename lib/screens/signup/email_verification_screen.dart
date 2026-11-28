@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
+import '../../services/role_home_route.dart';
 import '../login/login_screen.dart';
 import 'verification_error_message.dart';
 
@@ -126,13 +127,11 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       // The onboarding flow will navigate to the dashboard/home on
       // completion and mark the user as onboarded.
       Navigator.of(context).pushNamedAndRemoveUntil(
-        AuthService.getUserRole() == 'RECRUITER'
-            ? '/dashboard'
-            : '/candidate/home',
+        homeRouteForRole(AuthService.getUserRole()),
         (_) => false,
       );
     } catch (e) {
-      if (kDebugMode) debugPrint('Email verification failed: $e');
+      if (kDebugMode) debugPrint('Email verification failed.');
       if (mounted) {
         if (widget.isSignIn && e is RoleMismatchException) {
           Navigator.of(context).pop(e);
@@ -238,7 +237,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
             child: Container(
               constraints: const BoxConstraints(maxWidth: 440),
-              padding: const EdgeInsets.all(32),
+              padding: EdgeInsets.all(isWeb ? 32 : 12),
               decoration: BoxDecoration(
                 color: context.themeSurface(Colors.white),
                 borderRadius: BorderRadius.circular(20),
@@ -322,73 +321,83 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                   const SizedBox(height: 32),
 
                   // ── 6-digit code input ──────────────────────────────
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(6, (i) {
-                      return Container(
-                        width: 48,
-                        height: 56,
-                        margin: EdgeInsets.only(right: i < 5 ? 8 : 0),
-                        child: Focus(
-                          onKeyEvent: (node, e) {
-                            // Swallow navigation keys to prevent the
-                            // Flutter editable.dart assertion crash on web.
-                            if (_ignoredKeys.contains(e.logicalKey)) {
-                              return KeyEventResult.handled;
-                            }
-                            return _onKeyDown(i, e);
-                          },
-                          child: TextField(
-                            controller: _controllers[i],
-                            focusNode: _focusNodes[i],
-                            textAlign: TextAlign.center,
-                            keyboardType: TextInputType.number,
-                            maxLength: 1,
-                            style: GoogleFonts.publicSans(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: context.themeForeground(
-                                const Color(0xFF1A1A2E),
-                              ),
-                            ),
-                            decoration: InputDecoration(
-                              counterText: '',
-                              filled: true,
-                              fillColor: context.themeSurface(
-                                const Color(0xFFF3F4F6),
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: context.themeOutline(
-                                    const Color(0xFFE5E7EB),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final gap = constraints.maxWidth < 328 ? 6.0 : 8.0;
+                      final width = ((constraints.maxWidth - 5 * gap) / 6)
+                          .clamp(0.0, 48.0);
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(6, (i) {
+                          return Container(
+                            width: width,
+                            height:
+                                MediaQuery.textScalerOf(context).scale(22) + 24,
+                            margin: EdgeInsets.only(right: i < 5 ? gap : 0),
+                            child: Focus(
+                              onKeyEvent: (node, e) {
+                                // Swallow navigation keys to prevent the
+                                // Flutter editable.dart assertion crash on web.
+                                if (_ignoredKeys.contains(e.logicalKey)) {
+                                  return KeyEventResult.handled;
+                                }
+                                return _onKeyDown(i, e);
+                              },
+                              child: TextField(
+                                controller: _controllers[i],
+                                focusNode: _focusNodes[i],
+                                textAlign: TextAlign.center,
+                                keyboardType: TextInputType.number,
+                                maxLength: 1,
+                                style: GoogleFonts.publicSans(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.themeForeground(
+                                    const Color(0xFF1A1A2E),
                                   ),
                                 ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: context.themeOutline(
-                                    const Color(0xFFE5E7EB),
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  filled: true,
+                                  fillColor: context.themeSurface(
+                                    const Color(0xFFF3F4F6),
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(
+                                      color: context.themeOutline(
+                                        const Color(0xFFE5E7EB),
+                                      ),
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(
+                                      color: context.themeOutline(
+                                        const Color(0xFFE5E7EB),
+                                      ),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide(
+                                      color: _accentColor,
+                                      width: 2,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: _accentColor,
-                                  width: 2,
-                                ),
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                onChanged: (v) => _onCodeChanged(i, v),
                               ),
                             ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onChanged: (v) => _onCodeChanged(i, v),
-                          ),
-                        ),
+                          );
+                        }),
                       );
-                    }),
+                    },
                   ),
                   const SizedBox(height: 16),
 

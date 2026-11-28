@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../services/role_home_route.dart';
 import '../../services/profile_service.dart';
 import '../../widgets/country_code_phone_field.dart';
 import '../../widgets/pre_auth_button_style.dart';
@@ -181,7 +182,7 @@ class _GoogleCallbackScreenState extends State<GoogleCallbackScreen> {
       if (!mounted) return;
       AuthService.clearGoogleRedirect();
       Navigator.of(context).pushNamedAndRemoveUntil(
-        recruiter ? '/dashboard' : '/candidate/home',
+        homeRouteForRole(AuthService.getUserRole()),
         (_) => false,
       );
     } catch (error) {
@@ -309,7 +310,9 @@ class _GoogleCallbackScreenState extends State<GoogleCallbackScreen> {
                   else ...[
                     if (_fields.isNotEmpty || AuthService.isAuthenticated)
                       FilledButton(
-                        style: PreAuthButtonStyle.active(FilledButton.styleFrom()),
+                        style: PreAuthButtonStyle.active(
+                          FilledButton.styleFrom(),
+                        ),
                         onPressed: _complete,
                         child: Text(_fields.isEmpty ? 'Retry' : 'Continue'),
                       ),

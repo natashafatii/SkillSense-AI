@@ -46,6 +46,7 @@ class InterviewLifecycleController extends ChangeNotifier {
        _account = SessionScope.generation {
     if (initialSnapshot != null) _apply(initialSnapshot);
     SessionScope.invalidations.addListener(_logout);
+    media.addListener(_mediaChanged);
   }
   void Function(bool completing)? beforeLocalMediaStop;
 
@@ -79,12 +80,14 @@ class InterviewLifecycleController extends ChangeNotifier {
   VoiceSessionSnapshot? _snapshot;
   CandidateInterviewData? _interview;
   InterviewLifecycleState _state = InterviewLifecycleState.idle;
+  DateTime? _voiceConnectedAt;
   String _notice =
       'Voice has not joined. Backend completion and report readiness are checked separately.';
   String? _dataError;
   VoiceSessionSnapshot? get snapshot => _snapshot;
   CandidateInterviewData? get interview => _interview;
   InterviewLifecycleState get state => _state;
+  DateTime? get voiceConnectedAt => _voiceConnectedAt;
   String get notice => _notice;
   String? get dataError => _dataError;
   bool get agentTalking => _agentTalking;
@@ -117,6 +120,13 @@ class InterviewLifecycleController extends ChangeNotifier {
 
   bool get finishRequested => _finishWanted;
   bool get finishing => _finishFlight != null;
+  bool _completionPollingExhausted = false;
+  bool get showCompletionRecovery =>
+      _completionPollingExhausted && !finishing && _snapshot?.completed != true;
+  bool get needsFinishRetry =>
+      !_audioStopConfirmed ||
+      !_finishIntentConfirmed ||
+      (_snapshot?.videoRequired != false && !_videoSealConfirmed);
   bool get audioStopAcknowledged => _audioStopConfirmed;
   bool get videoSealAcknowledged => _videoSealConfirmed;
   bool get isCurrent =>
@@ -124,6 +134,15 @@ class InterviewLifecycleController extends ChangeNotifier {
   bool get videoRequired => _snapshot?.videoRequired ?? true;
 
   void handleAppLifecycle(AppLifecycleState state) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      if (state != AppLifecycleState.resumed && !_paused) {
+        _needsSync = true;
+        pauseLocal();
+      }
+      // Foregrounding does not silently restart media or the provider call.
+      // The explicit join path restores/syncs Django before reacquisition.
+      return;
+    }
     // SDK stop disconnects the provider call; it is not a resumable pause.
     // Keep an active call when focus changes. Navigation/logout still clean up.
     if (state == AppLifecycleState.detached ||
@@ -131,6 +150,19 @@ class InterviewLifecycleController extends ChangeNotifier {
                 state == AppLifecycleState.paused) &&
             _state != InterviewLifecycleState.live &&
             _state != InterviewLifecycleState.joining)) {
+      pauseLocal();
+    }
+  }
+
+  void _mediaChanged() {
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        isCurrent &&
+        !_paused &&
+        videoRequired &&
+        media.camera == DeviceCheckState.failed &&
+        (_state == InterviewLifecycleState.live ||
+            _state == InterviewLifecycleState.joining)) {
       pauseLocal();
     }
   }
@@ -229,9 +261,10 @@ class InterviewLifecycleController extends ChangeNotifier {
       _localStop();
     }
     _paused = false;
+    _completionPollingExhausted = false;
     _pollDeadline = null;
     _polls = 0;
-    _pollGeneration++;
+    final generation = ++_pollGeneration;
     _pollRequest?.cancel('Status refresh replaced polling.');
     _pollTimer?.cancel();
     _state = InterviewLifecycleState.loading;
@@ -241,18 +274,26 @@ class InterviewLifecycleController extends ChangeNotifier {
       final result = await backend
           .interview(identity.interviewId, cancelToken: _requests)
           .bounded(this);
-      if (isCurrent) {
+      if (isCurrent && !_paused && generation == _pollGeneration) {
         _interview = result;
         _dataError = null;
       }
     } catch (_) {
-      if (isCurrent) {
+      if (isCurrent && !_paused && generation == _pollGeneration) {
         _dataError =
             'Approved interview data could not be loaded. Retry status.';
       }
     }
-    if (!isCurrent) return;
+    if (!isCurrent || _paused || generation != _pollGeneration) return;
     try {
+      if (_needsSync) {
+        final synced = await backend
+            .syncInterview(identity.interviewId, cancelToken: _requests)
+            .bounded(this);
+        if (!isCurrent || _paused || generation != _pollGeneration) return;
+        _apply(synced);
+        _needsSync = false;
+      }
       final result = await backend
           .read(
             identity.interviewId,
@@ -260,7 +301,7 @@ class InterviewLifecycleController extends ChangeNotifier {
             cancelToken: _requests,
           )
           .bounded(this);
-      if (!isCurrent) return;
+      if (!isCurrent || _paused || generation != _pollGeneration) return;
       _apply(result);
       // A lagging read must not replace the current completion presentation.
       // All recovery decisions use the highest accepted revision.
@@ -279,7 +320,7 @@ class InterviewLifecycleController extends ChangeNotifier {
             ? InterviewLifecycleState.interrupted
             : InterviewLifecycleState.idle;
         _notice = _finishWanted
-            ? 'A server-side finish is pending. Retry finish to reconcile remaining controls.'
+            ? 'Waiting for confirmation that the interview has ended.'
             : current.audioEndedAt != null
             ? 'Backend audio has ended. Local media is stopped; finish explicitly to confirm completion.'
             : current.videoRequired && current.videoSealed
@@ -298,18 +339,18 @@ class InterviewLifecycleController extends ChangeNotifier {
         _schedulePoll();
       }
     } on VoiceContractUnavailable catch (error) {
-      if (isCurrent) {
+      if (isCurrent && !_paused && generation == _pollGeneration) {
         _state = InterviewLifecycleState.unavailable;
         _notice = error.message;
       }
     } catch (_) {
-      if (isCurrent) {
+      if (isCurrent && !_paused && generation == _pollGeneration) {
         _state = InterviewLifecycleState.interrupted;
         _notice =
             'Session status could not be verified. Retry status; no completion is assumed.';
       }
     }
-    if (isCurrent) _emit();
+    if (isCurrent && !_paused && generation == _pollGeneration) _emit();
   }
 
   Future<void> joinVoice() async {
@@ -399,6 +440,10 @@ class InterviewLifecycleController extends ChangeNotifier {
         );
       }
       media.handoffToVoice(preserveCamera: true);
+      await media.adapter.releaseMicrophone().bounded(this);
+      if (!isCurrent || _paused || epoch != _voiceEpoch || _finishWanted) {
+        return;
+      }
       final client = voice;
       if (client is RetellLiveTranscript) {
         (client as RetellLiveTranscript).onTranscript = (turns, agentTurn) {
@@ -458,6 +503,7 @@ class InterviewLifecycleController extends ChangeNotifier {
     if (!isCurrent || epoch != _voiceEpoch || _finishWanted) return;
     switch (event) {
       case RetellVoiceEvent.started:
+        _voiceConnectedAt ??= DateTime.now();
         _state = InterviewLifecycleState.live;
         _notice =
             'Voice provider connected. Camera and frame transport remain independent.';
@@ -556,7 +602,10 @@ class InterviewLifecycleController extends ChangeNotifier {
           if (isCurrent) {
             _notice =
                 'Finish could not be confirmed. Retry the remaining controls.';
-            _state = InterviewLifecycleState.awaitingCompletion;
+            if (_snapshot?.completed != true) {
+              _state = InterviewLifecycleState.awaitingCompletion;
+              _schedulePoll();
+            }
             _emit();
           }
         },
@@ -567,8 +616,11 @@ class InterviewLifecycleController extends ChangeNotifier {
 
   Future<void> _finish() async {
     _finishWanted = true;
+    _pollGeneration++;
+    _pollRequest?.cancel('Finish replaced status polling.');
     _paused = false;
     _polls = 0;
+    _completionPollingExhausted = false;
     _pollDeadline = null;
     _pollTimer?.cancel();
     _localStop();
@@ -621,7 +673,7 @@ class InterviewLifecycleController extends ChangeNotifier {
       _state = InterviewLifecycleState.awaitingCompletion;
       _notice = results.every((v) => v)
           ? 'Stop and sealing were acknowledged. Waiting for authoritative interview completion.'
-          : 'Finish is only partially confirmed. Retry finish for the remaining step; no successful completion is shown.';
+          : 'Waiting for confirmation of the remaining finish steps.';
       _schedulePoll();
       _emit();
     } else {
@@ -674,6 +726,7 @@ class InterviewLifecycleController extends ChangeNotifier {
     }
     _pollDeadline ??= DateTime.now().add(const Duration(minutes: 2));
     if (_polls >= maxPolls || !DateTime.now().isBefore(_pollDeadline!)) {
+      _completionPollingExhausted = true;
       _notice = _snapshot?.completed == true
           ? 'The call ended; evidence processing or report availability is not yet confirmed. Refresh status later.'
           : 'Completion is still unconfirmed. Retry status or finish; the report is not assumed ready.';
@@ -689,6 +742,7 @@ class InterviewLifecycleController extends ChangeNotifier {
     if (delay > remaining) delay = remaining;
     _pollTimer = Timer(delay, () {
       if (!DateTime.now().isBefore(_pollDeadline!)) {
+        _completionPollingExhausted = true;
         _notice =
             'Status polling paused after two minutes. Refresh status to check again.';
         _emit();
@@ -804,6 +858,9 @@ class InterviewLifecycleController extends ChangeNotifier {
 
   void pauseLocal({bool notify = true}) {
     if (_disposed) return;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      _needsSync = true;
+    }
     _paused = true;
     _pollGeneration++;
     _pollRequest?.cancel('Local media paused.');
@@ -844,6 +901,7 @@ class InterviewLifecycleController extends ChangeNotifier {
     _pollRequest?.cancel('Flow disposed.');
     _cancelDeadlines();
     SessionScope.invalidations.removeListener(_logout);
+    media.removeListener(_mediaChanged);
     _requests.cancel('Flow disposed.');
     _pollTimer?.cancel();
     _localStop();

@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import '../../widgets/live_monitor.dart';
 
 import 'package:flutter_svg/flutter_svg.dart';
@@ -53,9 +55,9 @@ class _CandidateInterviewLobbyScreenState
     extends State<CandidateInterviewLobbyScreen>
     with WidgetsBindingObserver, RouteAware {
   final int _account = SessionScope.generation;
+  List<Interview> _interviews = const [];
+  final _roleLabels = <String, ({String? title, String? company})>{};
   Interview? _interview;
-  String? _jobTitle;
-  String? _company;
   InterviewSessionIdentity? _identity;
   String? _loadError;
   late final InterviewMediaController _media;
@@ -97,7 +99,6 @@ class _CandidateInterviewLobbyScreenState
   bool _startUncertain = false;
   String? _startError;
   bool _isLoading = true;
-  bool _hasInterview = false;
   bool get _allowImmediateTesting => allowImmediateInterviewTesting();
 
   @override
@@ -120,60 +121,102 @@ class _CandidateInterviewLobbyScreenState
   Future<void> _checkInterviews() async {
     try {
       final requestedId = _identity?.interviewId ?? widget.interviewId;
-      final interviews = requestedId == null
-          ? await InterviewService.listAll()
-          : [await InterviewService.getInterview(requestedId)];
+      if (requestedId != null) {
+        final interview = await InterviewService.getInterview(requestedId);
+        if (!mounted || _account != SessionScope.generation) return;
+        _interviews = [interview];
+        _selectInterview(interview);
+        unawaited(_loadRoleLabel(interview.applicationId));
+        if (_identity == null) {
+          unawaited(_loadOtherInterviews(interview));
+        }
+        return;
+      }
+
+      final interviews = await _availableInterviews();
       if (!mounted || _account != SessionScope.generation) return;
-      final matches = interviews
-          .where(
-            (item) => _identity != null
-                ? item.id == _identity!.interviewId
-                : widget.interviewId != null
-                ? item.id == widget.interviewId
-                : item.status == 'SCHEDULED' || item.status == 'LIVE',
-          )
-          .toList();
-      if (matches.isNotEmpty) {
-        final interview = matches.first;
-        if (_interview?.applicationId != interview.applicationId) {
-          _jobTitle = null;
-          _company = null;
-        }
-        _interview = interview;
-        _scheduleJoinWindowUpdate();
-        _countdownTimer?.cancel();
-        if (interview.status == 'SCHEDULED' && interview.timingAt != null) {
-          _countdownTimer = Timer.periodic(const Duration(seconds: 30), (
-            timer,
-          ) {
-            setState(() {});
-            if (!interview.timingAt!.isAfter(DateTime.now())) timer.cancel();
-          });
-        }
-        if (mounted) {
-          setState(() {
-            _loadError = null;
-            _hasInterview = true;
-            _isLoading = false;
-          });
-        }
-        if (_jobTitle == null) _loadRoleLabel(interview.applicationId);
+      _interviews = interviews;
+      if (interviews.isEmpty) {
+        setState(() => _isLoading = false);
       } else {
-        if (mounted) {
-          setState(() {
-            _hasInterview = false;
-            _isLoading = false;
-          });
+        _selectInterview(interviews.first);
+        for (final applicationId
+            in interviews.map((i) => i.applicationId).toSet()) {
+          unawaited(_loadRoleLabel(applicationId));
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted && _account == SessionScope.generation) {
         setState(() {
           _loadError = 'Interview availability could not be loaded.';
-          _hasInterview = false;
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<List<Interview>> _availableInterviews() async {
+    final now = DateTime.now();
+    final rows = await InterviewService.listAll();
+    final interviews = {
+      for (final row in rows)
+        if (row.status == 'SCHEDULED' || row.status == 'LIVE') row.id: row,
+    }.values.toList();
+    int priority(Interview interview) => interview.status == 'LIVE'
+        ? 0
+        : interview.deadlinePassedAt(now)
+        ? 2
+        : 1;
+    interviews.sort((a, b) {
+      final byStatus = priority(a).compareTo(priority(b));
+      if (byStatus != 0) return byStatus;
+      final aTime = a.timingAt;
+      final bTime = b.timingAt;
+      if (aTime == null) return bTime == null ? 0 : 1;
+      return bTime == null ? -1 : aTime.compareTo(bTime);
+    });
+    return interviews;
+  }
+
+  Future<void> _loadOtherInterviews(Interview selected) async {
+    try {
+      final available = await _availableInterviews();
+      if (!mounted || _account != SessionScope.generation) return;
+      final other = available.where((item) => item.id != selected.id);
+      if (other.isEmpty) return;
+      setState(() => _interviews = [selected, ...other]);
+      for (final applicationId in other.map((i) => i.applicationId).toSet()) {
+        if (applicationId != selected.applicationId) {
+          unawaited(_loadRoleLabel(applicationId));
+        }
+      }
+    } catch (_) {
+      // An opened invitation is still usable if the interview list fails.
+    }
+  }
+
+  void _selectInterview(Interview interview) {
+    if (_interview?.id == interview.id ||
+        _starting ||
+        _startUncertain ||
+        _account != SessionScope.generation) {
+      return;
+    }
+    setState(() {
+      _interview = interview;
+      _startError = null;
+      _isLoading = false;
+    });
+    _scheduleJoinWindowUpdate();
+    _countdownTimer?.cancel();
+    final target = interview.timingAt;
+    if (interview.status == 'SCHEDULED' &&
+        target != null &&
+        target.isAfter(DateTime.now())) {
+      _countdownTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+        setState(() {});
+        if (!target.isAfter(DateTime.now())) timer.cancel();
+      });
     }
   }
 
@@ -183,16 +226,14 @@ class _CandidateInterviewLobbyScreenState
       final application = await ApplicationService.getApplication(
         applicationId,
       );
-      if (!mounted ||
-          _account != SessionScope.generation ||
-          _interview?.applicationId != applicationId) {
-        return;
-      }
+      if (!mounted || _account != SessionScope.generation) return;
       final title = application.jobTitle.trim();
       final company = application.jobCompany.trim();
       setState(() {
-        _jobTitle = title.isEmpty ? null : title;
-        _company = company.isEmpty ? null : company;
+        _roleLabels[applicationId] = (
+          title: title.isEmpty ? null : title,
+          company: company.isEmpty ? null : company,
+        );
       });
     } catch (_) {
       // The lobby can still show the schedule if role details are unavailable.
@@ -275,6 +316,8 @@ class _CandidateInterviewLobbyScreenState
             identity: safeSnapshot.identity,
             initialSnapshot: safeSnapshot,
             startImmediately: immediately,
+            joinOnEntry:
+                !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
           ),
         ),
       );
@@ -381,9 +424,8 @@ class _CandidateInterviewLobbyScreenState
     setState(() {
       _identity = null;
       _interview = null;
-      _jobTitle = null;
-      _company = null;
-      _hasInterview = false;
+      _interviews = const [];
+      _roleLabels.clear();
       _isLoading = false;
       _loadError = 'Your account session changed. Reopen the interview lobby.';
     });
@@ -441,7 +483,7 @@ class _CandidateInterviewLobbyScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = _LobbyColors(theme.brightness == Brightness.dark);
-    final interview = _hasInterview ? _interview : null;
+    final interview = _interview;
     final hasMobileDock = MediaQuery.sizeOf(context).width < 900;
     return CandidateScaffold(
       currentRoute: '/candidate/interview-lobby',
@@ -574,6 +616,13 @@ class _CandidateInterviewLobbyScreenState
       onHelp: _showDeviceHelp,
       onCamera: checksEnabled ? _media.requestCamera : null,
       onMicrophone: checksEnabled ? _media.checkMicrophone : null,
+      onSample:
+          !kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android &&
+              cameraReady
+          ? _media.checkLocalSample
+          : null,
+      sampleNotice: _media.sampleNotice,
       message: message,
       hasError: !_media.adapter.supported || errors.isNotEmpty,
     );
@@ -638,6 +687,72 @@ class _CandidateInterviewLobbyScreenState
     );
   }
 
+  Widget _buildInterviewPicker(
+    Interview selected,
+    Widget title,
+    _LobbyColors colors,
+  ) {
+    return PopupMenuButton<Interview>(
+      key: const ValueKey('lobby-interview-picker'),
+      initialValue: selected,
+      enabled: !_starting && !_startUncertain,
+      tooltip: 'Choose an interview',
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 240, maxWidth: 380),
+      color: colors.surface,
+      onSelected: _selectInterview,
+      itemBuilder: (_) => [
+        for (final (index, interview) in _interviews.indexed)
+          PopupMenuItem<Interview>(
+            value: interview,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _roleLabels[interview.applicationId]?.title ??
+                        'Interview ${index + 1}',
+                    style: _lobbyText(context, AppType.bodySm),
+                  ),
+                  Text(
+                    [
+                      if (_roleLabels[interview.applicationId]?.company
+                          case final company?)
+                        company,
+                      _interviewOptionTiming(interview),
+                    ].join(' · '),
+                    style: _lobbyText(
+                      context,
+                      AppType.caption,
+                      color: colors.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+      child: Row(
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 8),
+          Icon(Icons.keyboard_arrow_down, size: 20, color: colors.secondary),
+        ],
+      ),
+    );
+  }
+
+  String _interviewOptionTiming(Interview interview) {
+    if (interview.status == 'LIVE') return 'In progress';
+    if (interview.deadlinePassedAt(DateTime.now())) return 'Deadline passed';
+    final time = interview.timingAt?.toLocal();
+    if (time == null) return 'Time to be confirmed';
+    final date = MaterialLocalizations.of(context).formatShortDate(time);
+    return '${interview.isFlexible ? 'Start by' : 'Starts'} $date, ${_formatTime(time)}';
+  }
+
   Widget _buildAppointment(Interview interview, _LobbyColors colors) {
     final scheduledAt = interview.timingAt?.toLocal();
     final formattedTime = scheduledAt == null ? '' : _formatTime(scheduledAt);
@@ -645,10 +760,14 @@ class _CandidateInterviewLobbyScreenState
       r'^(.*)\s+(AM|PM)$',
       caseSensitive: false,
     ).firstMatch(formattedTime);
-    final role = _jobTitle ?? 'AI-guided video interview';
+    final label = _roleLabels[interview.applicationId];
+    final title = Text(
+      label?.title ?? 'AI-guided video interview',
+      style: _lobbyText(context, AppType.h3),
+    );
     final detail = [
-      if (_company case final company?) company,
-      if (_jobTitle != null) 'AI-guided video interview',
+      if (label?.company case final company?) company,
+      if (label?.title != null) 'AI-guided video interview',
     ].join(' · ');
     final isScheduled = interview.status == 'SCHEDULED';
     return _card(
@@ -668,7 +787,10 @@ class _CandidateInterviewLobbyScreenState
               ),
             ),
             const SizedBox(height: 6),
-            Text(role, style: _lobbyText(context, AppType.h3)),
+            if (_interviews.length > 1)
+              _buildInterviewPicker(interview, title, colors)
+            else
+              title,
             if (detail.isNotEmpty) ...[
               const SizedBox(height: 1),
               Text(
@@ -889,8 +1011,9 @@ class _CandidateInterviewLobbyScreenState
               ],
             ),
             const SizedBox(height: 4),
-            if (_interview case CandidateInterview(liveMonitorAvailable: true)
-                when liveMonitorSupported)
+            if (_interview case CandidateInterview(
+              liveMonitorAvailable: true,
+            ) when liveMonitorSupported)
               const Text(
                 'During the interview your assigned recruiter may watch your camera and listen to you and the AI interviewer.',
               ),

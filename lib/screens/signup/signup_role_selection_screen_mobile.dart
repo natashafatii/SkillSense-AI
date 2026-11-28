@@ -80,8 +80,8 @@ class SignupRoleSelectionScreenMobile extends StatelessWidget {
                         ),
                         child: Column(
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                              alignment: WrapAlignment.center,
                               children: [
                                 SvgPicture.asset(
                                   'assets/images/logo.svg',
@@ -127,7 +127,7 @@ class SignupRoleSelectionScreenMobile extends StatelessWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              AppConstants.roleSubtitle,
+                              'Choose the workspace for your new account.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontFamily: 'Inter',
@@ -219,7 +219,7 @@ class SignupRoleSelectionScreenMobile extends StatelessWidget {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
-                                      'Your role determines which features you see. You can update this anytime in settings.',
+                                      'Each account has one role. Choose Candidate or Recruiter to continue.',
                                       style: TextStyle(
                                         fontFamily: 'Inter',
                                         fontSize: 12,

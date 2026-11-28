@@ -55,7 +55,7 @@ class _AuthRoleSwitcherState extends State<AuthRoleSwitcher> {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 56,
+    height: MediaQuery.textScalerOf(context).scale(40).clamp(56.0, 120.0),
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
       color: const Color(0xFFF4F6FB),
@@ -89,9 +89,9 @@ class _AuthRoleSwitcherState extends State<AuthRoleSwitcher> {
                   borderRadius: BorderRadius.circular(999),
                   boxShadow: [
                     BoxShadow(
-                      color: _roleShadowColor(_displayedRole).withValues(
-                        alpha: .22,
-                      ),
+                      color: _roleShadowColor(
+                        _displayedRole,
+                      ).withValues(alpha: .22),
                       blurRadius: 9,
                       spreadRadius: -2,
                       offset: const Offset(0, 3),
@@ -148,15 +148,17 @@ class _AuthRoleSwitcherState extends State<AuthRoleSwitcher> {
                       : context.themeForeground(const Color(0xFF64748B)),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected
-                        ? Colors.white
-                        : context.themeForeground(const Color(0xFF64748B)),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected
+                          ? Colors.white
+                          : context.themeForeground(const Color(0xFF64748B)),
+                    ),
                   ),
                 ),
               ],

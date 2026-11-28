@@ -154,12 +154,19 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
 
   Future<void> _googleSignUp() async {
     if (_isLoading) return;
+    FocusScope.of(context).unfocus();
     setState(() => _isLoading = true);
     try {
       await AuthService.startGoogleSignUp(role: 'CANDIDATE');
     } catch (error) {
       if (mounted) {
-        _snack(error.toString().replaceFirst('Exception: ', ''), isError: true);
+        _snack(
+          error.toString().replaceFirst(
+            RegExp(r'^(Bad state|Exception): '),
+            '',
+          ),
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -289,7 +296,9 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
       ),
       prefixIcon: prefix,
       suffixIcon: suffix,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      isDense: true,
+      prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 48),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       errorStyle: GoogleFonts.publicSans(fontSize: 11),
     );
   }
@@ -321,92 +330,19 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
     );
   }
 
-  // ── Section header ─────────────────────────────────────────────────────────
   Widget _section(String title, IconData icon) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.only(bottom: 8),
     child: Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: _green,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: [
-              BoxShadow(
-                color: _green.withValues(alpha: 0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Icon(icon, color: Colors.white, size: 19),
-        ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: GoogleFonts.publicSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _green,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Container(
-              width: 28,
-              height: 2.5,
-              decoration: BoxDecoration(
-                color: _green,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-
-  // ── Section divider ────────────────────────────────────────────────────────
-  Widget _divider() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 22),
-    child: Row(
-      children: [
+        Icon(icon, color: _green, size: 17),
+        const SizedBox(width: 8),
         Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  context.themeSurface(const Color(0xFFE0E0E0)),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12),
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: _green.withValues(alpha: 0.08),
-            shape: BoxShape.circle,
-            border: Border.all(color: _green.withValues(alpha: 0.25)),
-          ),
-          child: const Icon(Icons.more_horiz_rounded, size: 12, color: _green),
-        ),
-        Expanded(
-          child: Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  context.themeSurface(const Color(0xFFE0E0E0)),
-                  Colors.transparent,
-                ],
-              ),
+          child: Text(
+            title,
+            style: GoogleFonts.publicSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: _green,
             ),
           ),
         ),
@@ -414,7 +350,6 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
     ),
   );
 
-  // ── Prefix icon helper ─────────────────────────────────────────────────────
   Widget _icon(IconData data, {bool focused = false}) => Icon(
     data,
     size: 20,
@@ -474,116 +409,117 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
             children: [
               const GreenGradientBackground(),
               SafeArea(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // ── Header on gradient ───────────────────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Top row: back + badge
-                          Row(
-                            children: [
-                              PointerGestureDetector(
-                                onTap: () => Navigator.pop(context),
-                                child: Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: context
-                                        .themeSurface(Colors.white)
-                                        .withValues(alpha: 0.85),
-                                    borderRadius: BorderRadius.circular(13),
-                                    border: Border.all(
-                                      color: _green.withValues(alpha: .35),
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.06,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ── Header on gradient ───────────────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Top row: back + badge
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              runSpacing: 8,
+                              children: [
+                                PointerGestureDetector(
+                                  onTap: () => Navigator.pop(context),
+                                  child: Container(
+                                    width: 42,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: context
+                                          .themeSurface(Colors.white)
+                                          .withValues(alpha: 0.85),
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: _green.withValues(alpha: .35),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.06,
+                                          ),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
                                         ),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
+                                      ],
+                                    ),
+                                    child: const Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                      size: 17,
+                                      color: _green,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                // Role badge pill
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _green.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: _green.withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Wrap(
+                                    children: [
+                                      const Icon(
+                                        Icons.work_outline_rounded,
+                                        size: 14,
+                                        color: _green,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Job Seeker',
+                                        style: GoogleFonts.publicSans(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _green,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                  child: const Icon(
-                                    Icons.arrow_back_ios_new_rounded,
-                                    size: 17,
-                                    color: _green,
-                                  ),
                                 ),
-                              ),
-                              const Spacer(),
-                              // Role badge pill
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _green.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: _green.withValues(alpha: 0.35),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.work_outline_rounded,
-                                      size: 14,
-                                      color: _green,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'Job Seeker',
-                                      style: GoogleFonts.publicSans(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: _green,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 22),
-                          Text(
-                            'Create Account',
-                            style: GoogleFonts.publicSans(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                              color: _green,
-                              letterSpacing: -0.5,
-                              height: 1.1,
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Fill in the details below to get started',
-                            style: GoogleFonts.publicSans(
-                              fontSize: 14,
-                              color: _green,
+                            const SizedBox(height: 12),
+                            Text(
+                              'Create Account',
+                              style: GoogleFonts.publicSans(
+                                fontSize: 23,
+                                fontWeight: FontWeight.w800,
+                                color: _green,
+                                letterSpacing: -0.5,
+                                height: 1.1,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          AuthRoleSwitcher(
-                            selectedRole: 'candidate',
-                            onSelected: _switchSignupRole,
-                          ),
-                          const SizedBox(height: 26),
-                        ],
+                            const SizedBox(height: 5),
+                            Text(
+                              'Fill in the details below to get started',
+                              style: GoogleFonts.publicSans(
+                                fontSize: 14,
+                                color: _green,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            AuthRoleSwitcher(
+                              selectedRole: 'candidate',
+                              onSelected: _switchSignupRole,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ),
                       ),
-                    ),
 
-                    // ── White card ───────────────────────────────────────────────
-                    Expanded(
-                      child: Container(
+                      // ── White card ───────────────────────────────────────────────
+                      Container(
                         transform: Matrix4.translationValues(0, -8, 0),
                         decoration: BoxDecoration(
                           color: context.themeSurface(Colors.white),
@@ -601,7 +537,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                         ),
                         child: SingleChildScrollView(
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -638,13 +574,15 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                           height: 18,
                                         ),
                                         const SizedBox(width: 12),
-                                        Text(
-                                          'Continue with Google',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: context.themeForeground(
-                                              const Color(0xFF334155),
+                                        Flexible(
+                                          child: Text(
+                                            'Continue with Google',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: context.themeForeground(
+                                                const Color(0xFF334155),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -652,7 +590,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 14),
                                 // ── Personal Info ──────────────────────────────────
                                 _section(
                                   'Personal Information',
@@ -726,9 +664,9 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 10),
 
-                                _divider(),
+                                const SizedBox(height: 14),
 
                                 // ── Contact Details ────────────────────────────────
                                 _section(
@@ -763,14 +701,14 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                         return 'Email is required';
                                       }
                                       return RegExp(
-                                            r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}",
+                                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
                                           ).hasMatch(v)
                                           ? null
                                           : 'Enter a valid email';
                                     },
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 10),
 
                                 // Phone (all countries)
                                 Column(
@@ -811,7 +749,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                   ],
                                 ),
 
-                                _divider(),
+                                const SizedBox(height: 14),
 
                                 // ── Security ───────────────────────────────────────
                                 _section('Security', Icons.shield_outlined),
@@ -919,7 +857,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                   ),
                                 ],
 
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 10),
 
                                 // Confirm Password
                                 _glow(
@@ -970,11 +908,11 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                   ),
                                 ),
 
-                                const SizedBox(height: 32),
+                                const SizedBox(height: 12),
 
                                 // ── Gradient Register button ───────────────────────
                                 Container(
-                                  height: 56,
+                                  height: 48,
                                   decoration: BoxDecoration(
                                     gradient:
                                         CandidateButtonStyle.primaryGradient,
@@ -999,7 +937,9 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                       elevation: 0,
                                       shadowColor: Colors.transparent,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(999),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
                                       ),
                                     ),
                                     child: _isLoading
@@ -1022,7 +962,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                   ),
                                 ),
 
-                                const SizedBox(height: 18),
+                                const SizedBox(height: 12),
 
                                 // ── Tappable Terms & Privacy ───────────────────────
                                 RichText(
@@ -1064,11 +1004,11 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                   ),
                                 ),
 
-                                const SizedBox(height: 22),
+                                const SizedBox(height: 12),
 
                                 // Already have account
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                Wrap(
+                                  alignment: WrapAlignment.center,
                                   children: [
                                     Text(
                                       AppConstants.alreadyAccountPrompt,
@@ -1097,14 +1037,14 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 10),
                               ],
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

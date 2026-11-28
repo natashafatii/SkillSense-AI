@@ -3,10 +3,19 @@ import 'dart:convert';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'retell_gateway_client.dart';
 
-class WebRtcGatewayMedia implements GatewayMedia {
+class WebRtcGatewayMedia implements GatewayMedia, GatewayMonitorMedia {
   RTCPeerConnection? _pc;
   MediaStream? _mic;
   RTCDataChannel? _control;
+  String? _agentTrack;
+  @override
+  ({String microphone, String agent})? get monitorTracks {
+    final mic = _mic?.getAudioTracks().firstOrNull;
+    return !_closed && mic != null && _agentTrack != null
+        ? (microphone: mic.id!, agent: _agentTrack!)
+        : null;
+  }
+
   Timer? _levels;
   bool _closed = false, _speaking = false, _checking = false;
   int _quiet = 0;
@@ -42,6 +51,7 @@ class WebRtcGatewayMedia implements GatewayMedia {
     };
     pc.onTrack = (track) {
       if (!_closed && track.track.kind == 'audio') {
+        _agentTrack = track.track.id;
         event(GatewayMediaEvent.audioReady);
       }
     };

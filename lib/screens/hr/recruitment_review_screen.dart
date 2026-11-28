@@ -2119,7 +2119,6 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
             'disabled' => 'Disabled',
             _ => 'Unavailable',
           };
-    final expressionMeasured = report?.hasMeasuredExpressions == true;
     final entries = [
       (
         'Evaluation ready',
@@ -2138,12 +2137,6 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
             ? 'Final report'
             : 'Interim report',
         false,
-        1,
-      ),
-      (
-        'Facial expressions',
-        expressionMeasured ? 'Measured' : 'Disabled',
-        expressionMeasured,
         1,
       ),
       (
