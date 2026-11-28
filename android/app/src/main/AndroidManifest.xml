@@ -1,4 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- CameraX uses only private cache snapshots; document flows use scoped grants. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -28,6 +31,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/oauth/android/callback" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/candidate/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/recruiter/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/admin/" />
+                <data android:scheme="https" android:host="${appLinkHost}" android:pathPrefix="/interviews/" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

@@ -1,8 +1,8 @@
+import 'dart:math' as math;
 import 'package:skillsense_ai/theme/app_typography.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:flutter/material.dart';
 import 'mobile_nav_tab.dart';
-import 'mobile_nav_tooltip.dart';
 import 'mobile_subcategory_pill.dart';
 
 /// Mobile counterpart of the candidate sidebar. Main categories stay fixed;
@@ -22,12 +22,11 @@ class CandidateMobileNav extends StatefulWidget {
 }
 
 class _CandidateMobileNavState extends State<CandidateMobileNav> {
-  static const _categories = <(String, IconData, List<(String, String)>)>[
-    ('Home', Icons.grid_view_rounded, [('Candidate home', '/candidate/home')]),
-    ('Explore Jobs', Icons.adjust_rounded, [('Job feed', '/candidate/jobs')]),
+  static const _categories = <(String, List<(String, String)>)>[
+    ('Home', [('Candidate home', '/candidate/home')]),
+    ('Explore Jobs', [('Job feed', '/candidate/jobs')]),
     (
       'Applications & History',
-      Icons.layers_rounded,
       [
         ('Applications', '/candidate/applications'),
         ('Interview history', '/candidate/interviews'),
@@ -35,17 +34,12 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
     ),
     (
       'Interview Hub',
-      Icons.radio_button_checked_rounded,
       [
         ('Interview lobby', '/candidate/interview-lobby'),
         ('Feedback', '/candidate/feedback-report'),
       ],
     ),
-    (
-      'Resumes',
-      Icons.description_outlined,
-      [('Resume upload', '/candidate/resumes')],
-    ),
+    ('Resumes', [('Resume upload', '/candidate/resumes')]),
   ];
 
   int? _expanded;
@@ -70,7 +64,7 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
       return 1;
     }
     for (var index = 0; index < _categories.length; index++) {
-      if (_categories[index].$3.any((item) => item.$2 == widget.currentRoute)) {
+      if (_categories[index].$2.any((item) => item.$2 == widget.currentRoute)) {
         return index;
       }
     }
@@ -107,6 +101,10 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
   @override
   Widget build(BuildContext context) {
     final selected = _expanded ?? _active;
+    final dockHeight = math.max(
+      64.0,
+      29 + 2.4 * MediaQuery.textScalerOf(context).scale(11),
+    );
 
     return SafeArea(
       top: false,
@@ -159,7 +157,7 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
                                   child: Row(
                                     children: [
                                       for (final item
-                                          in _categories[_expanded!].$3)
+                                          in _categories[_expanded!].$2)
                                         Padding(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 4,
@@ -199,7 +197,7 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
           ),
           Container(
             key: const Key('candidate-mobile-main-nav'),
-            height: 64,
+            height: dockHeight,
             decoration: BoxDecoration(
               color: context.themeSurface(Colors.white),
               borderRadius: BorderRadius.circular(32),
@@ -224,38 +222,32 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
                       selected: selected == index,
                       button: true,
                       label: _categories[index].$1,
-                      child: MobileNavTooltip(
-                        message: _tabLabels[index],
-                        builder: (showTooltip) => Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            key: ValueKey('candidate-mobile-category-$index'),
-                            borderRadius: BorderRadius.circular(32),
-                            onTap: () {
-                              showTooltip();
-                              final destinations = _categories[index].$3;
-                              if (destinations.length == 1) {
-                                _navigate(destinations.single.$2);
-                              } else {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                setState(
-                                  () => _expanded = _expanded == index
-                                      ? null
-                                      : index,
-                                );
-                              }
-                            },
-                            child: SizedBox(
-                              height: 64,
-                              child: MobileNavTab(
-                                icon: _expanded != null
-                                    ? _categories[index].$2
-                                    : _tabIcons[index],
-                                label: _tabLabels[index],
-                                selected: selected == index,
-                                accent: TypographyColors.candidateAccent,
-                                menuOpen: _expanded != null,
-                              ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          key: ValueKey('candidate-mobile-category-$index'),
+                          borderRadius: BorderRadius.circular(32),
+                          onTap: () {
+                            final destinations = _categories[index].$2;
+                            if (destinations.length == 1) {
+                              _navigate(destinations.single.$2);
+                            } else {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                              setState(
+                                () => _expanded = _expanded == index
+                                    ? null
+                                    : index,
+                              );
+                            }
+                          },
+                          child: SizedBox(
+                            height: dockHeight,
+                            child: MobileNavTab(
+                              icon: _tabIcons[index],
+                              label: _tabLabels[index],
+                              selected: selected == index,
+                              accent: TypographyColors.candidateAccent,
+                              uniformLabels: true,
                             ),
                           ),
                         ),

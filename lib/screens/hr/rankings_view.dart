@@ -129,8 +129,7 @@ extension _RankingsView on _RankingsScreenState {
                   final content = <Widget>[
                     _pageHead(bounds.maxWidth - inset * 2),
                     const SizedBox(height: 16),
-                    if (_loading)
-                      const LinearProgressIndicator(minHeight: 2),
+                    if (_loading) const LinearProgressIndicator(minHeight: 2),
                     if (_error != null)
                       _message('Unable to load rankings', _error!, retry: true)
                     else if (!_loading && _jobs.isEmpty)
@@ -236,7 +235,13 @@ extension _RankingsView on _RankingsScreenState {
     );
     return width >= 720 && MediaQuery.textScalerOf(context).scale(14) <= 18
         ? Row(
-            children: [heading, const Spacer(), picker, const Spacer(), export],
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 16),
+              picker,
+              const SizedBox(width: 16),
+              export,
+            ],
           )
         : Wrap(
             spacing: 24,
@@ -747,6 +752,7 @@ extension _RankingsView on _RankingsScreenState {
             width: bounds.maxWidth.clamp(170.0, 300.0),
             height: 38,
             child: TextField(
+              key: const Key('rankings-applicant-search'),
               controller: _search,
               style: _text(AppType.body),
               onChanged: (value) =>
@@ -1089,6 +1095,7 @@ extension _RankingsView on _RankingsScreenState {
   Widget _candidateLink(RankingRow row, {required double size}) => Semantics(
     button: true,
     child: InkWell(
+      key: ValueKey('rankings-candidate-${row.applicationId}'),
       onTap: () => _showCandidate(row),
       borderRadius: BorderRadius.circular(4),
       child: Text(

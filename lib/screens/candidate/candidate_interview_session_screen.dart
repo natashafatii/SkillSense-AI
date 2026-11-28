@@ -20,12 +20,16 @@ class CandidateInterviewSessionScreen extends StatefulWidget {
     required this.identity,
     this.initialSnapshot,
     this.startImmediately = false,
+    this.joinOnEntry = false,
   });
   final InterviewSessionIdentity identity;
   final VoiceSessionSnapshot? initialSnapshot;
 
   /// Only honored in debug/local web builds after the explicit lobby test action.
   final bool startImmediately;
+
+  /// Carries the Android lobby's explicit Join action through media handoff.
+  final bool joinOnEntry;
 
   @override
   State<CandidateInterviewSessionScreen> createState() =>
@@ -191,7 +195,7 @@ class _CandidateInterviewSessionScreenState
     };
     _lifecycle.addListener(_updateReplay);
     _media.addListener(_updateReplay);
-    if (immediate) {
+    if (immediate || widget.joinOnEntry) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startImmediately());
     } else {
       _lifecycle.restore();

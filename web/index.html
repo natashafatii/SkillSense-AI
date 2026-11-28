@@ -47,6 +47,14 @@
   <script src="https://github.com/corbado/flutter-passkeys/releases/download/2.4.0/bundle.js"></script>
 
   <script>
+    window.listenSkillSenseClerkSession = function (clerk, onSessionChanged) {
+      clerk.addListener((resources) => {
+        // Clerk distinguishes resources that are still loading from sign-out.
+        if (resources.session === undefined) return;
+        onSessionChanged();
+      });
+    };
+
     window.loadSkillSenseClerk = async function (publishableKey) {
       const match = /^pk_(test|live)_([A-Za-z0-9+/]+={0,2})$/.exec(publishableKey);
       if (!match) throw new Error('Invalid Clerk publishable key.');

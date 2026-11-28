@@ -152,6 +152,8 @@ class _LobbyPreview extends StatelessWidget {
     required this.onHelp,
     required this.message,
     required this.hasError,
+    this.onSample,
+    this.sampleNotice,
   });
 
   final bool compact;
@@ -166,6 +168,8 @@ class _LobbyPreview extends StatelessWidget {
   final VoidCallback onHelp;
   final String message;
   final bool hasError;
+  final VoidCallback? onSample;
+  final String? sampleNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -385,6 +389,23 @@ class _LobbyPreview extends StatelessWidget {
                   child: selector,
                 ),
               ],
+              if (onSample != null)
+                TextButton(
+                  onPressed: onSample,
+                  child: const Text(
+                    'Test a camera frame',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              if (sampleNotice != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    sampleNotice!,
+                    style: const TextStyle(color: Colors.white),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
             ],
           ),
         ),

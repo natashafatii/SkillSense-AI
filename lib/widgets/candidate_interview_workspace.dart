@@ -691,6 +691,7 @@ class _CandidateInterviewWorkspaceState
   Widget _completion(BuildContext context, bool mobile) {
     final snapshot = lifecycle.snapshot;
     final pending = !_completed;
+    final showRecovery = pending && lifecycle.showCompletionRecovery;
     final early = !pending && snapshot?.conversationOutcome == 'ENDED_EARLY';
     final workflow =
         snapshot?.workflowState ?? lifecycle.interview?.interview.workflowState;
@@ -791,7 +792,9 @@ class _CandidateInterviewWorkspaceState
                     ? 'Feedback is being prepared'
                     : 'Feedback status',
                 pending
-                    ? 'Refresh the status if confirmation takes longer.'
+                    ? (showRecovery
+                          ? 'Confirmation is taking longer than expected.'
+                          : 'Checking status automatically.')
                     : preparingFeedback
                     ? 'Check back for updates as your interview is reviewed.'
                     : feedbackUnavailable
@@ -811,29 +814,27 @@ class _CandidateInterviewWorkspaceState
               spacing: 10,
               runSpacing: 8,
               children: [
-                FilledButton(
-                  style: CandidateButtonStyle.primaryColors(
-                    FilledButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: CandidateButtonStyle.deepTeal,
-                      minimumSize: const Size(0, 44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(11),
+                if (!pending || (showRecovery && lifecycle.needsFinishRetry))
+                  FilledButton(
+                    style: CandidateButtonStyle.primaryColors(
+                      FilledButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: CandidateButtonStyle.deepTeal,
+                        minimumSize: const Size(0, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
                       ),
                     ),
+                    onPressed: pending
+                        ? (lifecycle.finishing ? null : lifecycle.finish)
+                        : widget.onFeedback,
+                    child: Text(
+                      pending ? 'Retry finish' : 'View feedback status →',
+                    ),
                   ),
-                  onPressed: pending
-                      ? (lifecycle.finishing ? null : lifecycle.finish)
-                      : widget.onFeedback,
-                  child: Text(
-                    pending
-                        ? (lifecycle.finishing ? 'Finishing…' : 'Retry finish')
-                        : 'View feedback status →',
-                  ),
-                ),
-                if (pending)
-                  refresh
-                else
+                if (showRecovery) refresh,
+                if (!pending)
                   OutlinedButton(
                     style: CandidateButtonStyle.secondary(
                       context,

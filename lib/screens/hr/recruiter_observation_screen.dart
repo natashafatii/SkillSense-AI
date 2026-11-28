@@ -5,6 +5,8 @@ import '../../services/media/interview_media_route_observer.dart';
 import '../../services/recruiter_observation_controller.dart';
 import '../../widgets/recruiter_observation_panel.dart';
 import '../../widgets/live_monitor.dart';
+import '../../widgets/live_monitor_cards.dart';
+import '../../widgets/live_observation_workspace.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import '../../widgets/role_guard.dart';
 
@@ -69,6 +71,7 @@ class _ObservationBodyState extends State<_ObservationBody>
     with WidgetsBindingObserver, RouteAware {
   late final RecruiterObservationController _controller;
   bool _visible = true;
+  bool _cameraExpanded = false;
   void _visibility(bool visible) {
     if (mounted && _visible != visible) setState(() => _visible = visible);
     if (visible) {
@@ -124,37 +127,46 @@ class _ObservationBodyState extends State<_ObservationBody>
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        'Interview ${widget.target.identity.interviewId} · Session ${widget.target.identity.sessionId}',
-      ),
-      Text('Application ${widget.target.applicationId}'),
-      if (_visible && widget.liveMonitorStatus != null) ...[
-        const SizedBox(height: 12),
-        if (liveMonitorSupported && widget.liveMonitorStatus == 'available')
-          LiveMonitor(sessionId: widget.target.identity.sessionId)
-        else
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.videocam_off_outlined),
-              title: const Text('Live playback unavailable'),
-              subtitle: Text(switch (widget.liveMonitorStatus) {
-                'monitor_unavailable' =>
-                  'Live monitoring is disabled on this server.',
-                'relay_unavailable' =>
-                  'The server needs a configured media relay.',
-                'session_not_publishable' =>
-                  'This session is not sharing live video.',
-                'available' => 'Open this page in a supported web browser.',
-                _ => 'Live playback availability could not be confirmed.',
-              }),
-            ),
-          ),
-        const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final status = widget.liveMonitorStatus;
+    if (status != null) {
+      return LiveObservationWorkspace(
+        controller: _controller,
+        expanded: _cameraExpanded,
+        media: _visible && liveMonitorSupported && status == 'available'
+            ? LiveMonitor(
+                sessionId: widget.target.identity.sessionId,
+                expanded: _cameraExpanded,
+                onExpand: () =>
+                    setState(() => _cameraExpanded = !_cameraExpanded),
+              )
+            : LiveMonitorViewerCard(
+                status: 'unavailable',
+                message: switch (status) {
+                  'monitor_unavailable' =>
+                    'Live monitoring is disabled on this server.',
+                  'relay_unavailable' =>
+                    'Live playback needs a configured media relay.',
+                  'session_not_publishable' =>
+                    'This session is not sharing live video.',
+                  'available' =>
+                    _visible
+                        ? 'Open this page on a platform that supports live playback.'
+                        : 'Return to the monitor to join the live viewer.',
+                  _ => 'Live playback availability could not be confirmed.',
+                },
+              ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Interview ${widget.target.identity.interviewId} · Session ${widget.target.identity.sessionId}',
+        ),
+        Text('Application ${widget.target.applicationId}'),
+        RecruiterObservationPanel(controller: _controller),
       ],
-      RecruiterObservationPanel(controller: _controller),
-    ],
-  );
+    );
+  }
 }

@@ -14,6 +14,8 @@ class CandidateFeedbackDashboard extends StatelessWidget {
     this.practised = const {},
     this.onPractised,
     this.details,
+    this.practiceQuery = '',
+    this.onPracticeQueryChanged,
   });
 
   final FeedbackContent content;
@@ -21,6 +23,8 @@ class CandidateFeedbackDashboard extends StatelessWidget {
   final Set<String> practised;
   final void Function(String dimensionId, bool value)? onPractised;
   final Widget? details;
+  final String practiceQuery;
+  final ValueChanged<String>? onPracticeQueryChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -419,14 +423,19 @@ class CandidateFeedbackDashboard extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final tiles = [
       for (final (index, id) in ids.indexed)
-        _practiceStep(
-          palette,
-          index,
-          id,
-          dimensions[id],
-          findings[id] ?? const [],
-          actions[id] ?? const [],
-        ),
+        if (practiceQuery.trim().isEmpty ||
+            [dimensions[id]?.label ?? id, ...?findings[id], ...?actions[id]]
+                .join(' ')
+                .toLowerCase()
+                .contains(practiceQuery.trim().toLowerCase()))
+          _practiceStep(
+            palette,
+            index,
+            id,
+            dimensions[id],
+            findings[id] ?? const [],
+            actions[id] ?? const [],
+          ),
     ];
 
     return FeedbackPanel(
@@ -450,13 +459,28 @@ class CandidateFeedbackDashboard extends StatelessWidget {
               ],
             ),
           ),
+          if (onPracticeQueryChanged != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: TextFormField(
+                key: const Key('feedback-practice-search'),
+                initialValue: practiceQuery,
+                decoration: const InputDecoration(
+                  labelText: 'Search practice tips',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: onPracticeQueryChanged,
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
             child: LayoutBuilder(
               builder: (context, bounds) {
                 if (tiles.isEmpty) {
                   return Text(
-                    'No practice tips available.',
+                    practiceQuery.trim().isEmpty
+                        ? 'No practice tips available.'
+                        : 'No tips match “${practiceQuery.trim()}”.',
                     style: palette.prose(),
                   );
                 }

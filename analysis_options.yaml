@@ -13,6 +13,8 @@ analyzer:
   exclude:
     - build/**
     - .dart_tool/**
+    # Ignored local QA outputs are not application or regression-test sources.
+    - verification/**
     - check_clerk.dart
 
 linter:

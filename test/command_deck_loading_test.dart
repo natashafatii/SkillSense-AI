@@ -90,8 +90,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           routes: {
-            '/recruiter/profile': (_) =>
-                const Scaffold(body: Text('Recruiter profile destination')),
+            '/recruiter/analytics': (_) =>
+                const Scaffold(body: Text('Analytics destination')),
           },
           home: const RecruiterScaffold(
             currentRoute: '/recruiter/command-deck',
@@ -142,10 +142,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('recruiter-mobile-category-3')));
       await tester.pumpAndSettle();
-      expect(find.text('Analytics'), findsOneWidget);
-      await tester.tap(find.text('Profile & settings'));
-      await tester.pumpAndSettle();
-      expect(find.text('Recruiter profile destination'), findsOneWidget);
+      expect(find.text('Analytics destination'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
 

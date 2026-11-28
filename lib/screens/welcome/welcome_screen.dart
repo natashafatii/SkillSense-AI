@@ -169,12 +169,14 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                                   fit: BoxFit.contain,
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  'AI-powered recruitment',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF4376F8),
+                                Flexible(
+                                  child: Text(
+                                    'AI-powered recruitment',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF4376F8),
+                                    ),
                                   ),
                                 ),
                               ],

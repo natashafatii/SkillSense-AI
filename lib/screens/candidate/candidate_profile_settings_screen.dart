@@ -1,3 +1,4 @@
+import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
 import '../../widgets/theme_switcher.dart';
 import '../../widgets/country_code_phone_field.dart';
@@ -5,7 +6,6 @@ import '../../widgets/candidate_button_style.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -19,10 +19,8 @@ import '../../services/auth_service.dart';
 import '../../services/profile_service.dart';
 import '../../widgets/candidate_scaffold.dart';
 import '../../widgets/candidate_avatar_image.dart';
-import '../../widgets/notification_unread_scope.dart';
 import '../../widgets/recruiter_top_bar.dart';
 
-part 'candidate_profile_chrome.dart';
 
 enum _PhotoAction { gallery, camera, remove }
 
@@ -302,13 +300,13 @@ class _CandidateProfileSettingsScreenState
   }
 
   Future<void> _pickProfilePhoto() async {
+    if (!_current) return;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await pickSessionFiles(
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
         withData: true,
       );
-      if (!mounted || result == null || result.files.isEmpty) return;
+      if (!_current || result == null || result.files.isEmpty) return;
       final file = result.files.single;
       if (!_validPhoto(file.name, file.size) || file.bytes == null) {
         _showToast('Image must be JPG, PNG, or WEBP under 5MB.');
@@ -316,23 +314,24 @@ class _CandidateProfileSettingsScreenState
       }
       await _showPhotoPreview(file.bytes!, file.name);
     } catch (_) {
-      if (mounted) _showToast("Couldn't open files. Try again.");
+      if (_current) _showToast("Couldn't open files. Try again.");
     }
   }
 
   Future<void> _takeProfilePhoto() async {
+    if (!_current) return;
     try {
       final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (!mounted || photo == null) return;
+      if (!_current || photo == null) return;
       final bytes = await photo.readAsBytes();
-      if (!mounted) return;
+      if (!_current) return;
       if (!_validPhoto(photo.name, bytes.length)) {
         _showToast('Image must be JPG, PNG, or WEBP under 5MB.');
         return;
       }
       await _showPhotoPreview(bytes, photo.name);
     } catch (_) {
-      if (mounted) _showToast("Couldn't open camera. Try again.");
+      if (_current) _showToast("Couldn't open camera. Try again.");
     }
   }
 
@@ -360,7 +359,7 @@ class _CandidateProfileSettingsScreenState
     if (uploaded && url == null) {
       throw const ApiException(message: "Couldn't upload. Try again.");
     }
-    if (!mounted) return;
+    if (!_current) return;
     final previousUri = previousUrl == null ? null : Uri.tryParse(previousUrl);
     final previousQuery = previousUri == null
         ? null
@@ -388,7 +387,7 @@ class _CandidateProfileSettingsScreenState
     ApiException error, {
     required bool upload,
   }) async {
-    if (!mounted) return;
+    if (!_current) return;
     switch (error.statusCode) {
       case 400:
         _showToast(error.message);
@@ -398,7 +397,7 @@ class _CandidateProfileSettingsScreenState
         _showToast("You're not authorized to update your profile.");
       case 404:
         await _loadProfile(forceRefresh: true);
-        if (mounted) _showToast('Profile not found.');
+        if (_current) _showToast('Profile not found.');
       default:
         _showToast(
           upload
@@ -416,7 +415,7 @@ class _CandidateProfileSettingsScreenState
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           Future<void> save() async {
-            if (busy) return;
+            if (busy || !_current) return;
             refresh(() => busy = true);
             final previousUrl = ProfileService
                 .currentProfileNotifier
@@ -501,7 +500,7 @@ class _CandidateProfileSettingsScreenState
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           Future<void> remove() async {
-            if (busy) return;
+            if (busy || !_current) return;
             refresh(() => busy = true);
             setState(() => _photoSaving = true);
             try {

@@ -19,6 +19,7 @@ import '../../models/resume_detail.dart';
 import '../../services/api_exception.dart';
 import '../../services/job_service.dart';
 import '../../services/resume_manager.dart';
+import '../../services/session_scope.dart';
 import 'dart:async';
 import '../../models/job.dart';
 import '../../models/job_skill_match.dart';
@@ -61,7 +62,10 @@ class CandidateJobDetailScreen extends StatefulWidget {
       _CandidateJobDetailScreenState();
 }
 
-class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
+class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen>
+    with WidgetsBindingObserver {
+  static const _jobRefreshInterval = Duration(seconds: 15);
+
   bool _needsParsing(ResumeDetail detail) =>
       detail.isPending || (detail.isParsed && detail.skills == null);
 
@@ -83,12 +87,45 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
   bool _isLoadingJob = true;
   String? _jobError;
   int _jobRequest = 0;
+  bool _isFetchingJob = false;
+  Timer? _jobRefreshTimer;
+  final _session = SessionScope.generation;
   int _submissionRequest = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadData(initial: true));
+    _jobRefreshTimer = Timer.periodic(_jobRefreshInterval, (_) {
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle == null ||
+          lifecycle == AppLifecycleState.resumed ||
+          lifecycle == AppLifecycleState.inactive) {
+        _refreshVisibleJob();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshVisibleJob();
+  }
+
+  void _refreshVisibleJob() {
+    if (mounted && ModalRoute.of(context)?.isCurrent != false) {
+      unawaited(_loadData());
+    }
+  }
+
+  bool _isCurrentJobRequest(int request) =>
+      mounted && request == _jobRequest && _session == SessionScope.generation;
+
+  @override
+  void dispose() {
+    _jobRefreshTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -96,6 +133,7 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.jobId == widget.jobId) return;
     _jobRequest++;
+    _isFetchingJob = false;
     _submissionRequest++;
     _job = null;
     _jobSkills = null;
@@ -112,47 +150,53 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
     _isApplied = false;
     _isSubmitting = false;
     _applicationStateMessage = null;
-    _loadData();
+    unawaited(_loadData(initial: true));
   }
 
-  Future<void> _loadData() async {
-    final request = ++_jobRequest;
+  Future<void> _loadData({bool initial = false}) async {
+    if (_isFetchingJob || _session != SessionScope.generation) return;
+    _isFetchingJob = true;
+    final request = _jobRequest;
     final jobId = widget.jobId;
+
     try {
       if (jobId.trim().isEmpty) throw StateError('Missing job ID.');
       final job =
           await (widget.loadJob?.call(jobId) ?? JobService.getJob(jobId));
-      if (mounted && request == _jobRequest && jobId == widget.jobId) {
-        setState(() {
-          _job = job;
-          _isApplied = job.hasApplied;
-          _isLoadingJob = false;
-        });
-      }
-    } catch (_) {
-      if (mounted && request == _jobRequest && jobId == widget.jobId) {
-        setState(() {
-          _isLoadingJob = false;
-          _jobError = 'Unable to load this job.';
-        });
-      }
-    }
-
-    if (!mounted || request != _jobRequest || _job == null) return;
-    if (widget.loadJobSkills != null) {
-      unawaited(_loadJobSkills(jobId, request));
-    } else {
+      if (!_isCurrentJobRequest(request)) return;
+      final loadSkills = widget.loadJobSkills;
       setState(() {
-        _jobSkills = _job!.jobSkills;
-        _isLoadingSkills = false;
-      });
-    }
-    if (widget.chooseResumeOnOpen && _canApply) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && request == _jobRequest && _canApply) {
-          _chooseResume();
+        _job = job;
+        _isApplied = _isApplied || job.hasApplied;
+        _isLoadingJob = false;
+        _jobError = null;
+        if (loadSkills == null) {
+          _jobSkills = job.jobSkills;
+          _isLoadingSkills = false;
+          _skillsFailed = false;
         }
       });
+      if (initial && widget.chooseResumeOnOpen && _canApply) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_isCurrentJobRequest(request) && _canApply) _chooseResume();
+        });
+      }
+      if (loadSkills != null) await _loadJobSkills(jobId, request, loadSkills);
+    } catch (error) {
+      if (!_isCurrentJobRequest(request)) return;
+      final unavailable = error is ApiException && error.statusCode == 404;
+      // Keep the current posting visible through transient refresh errors.
+      if (_job != null && !unavailable) return;
+      setState(() {
+        _job = null;
+        _jobSkills = null;
+        _isLoadingJob = false;
+        _jobError = unavailable
+            ? 'This job is no longer available.'
+            : 'Unable to load this job.';
+      });
+    } finally {
+      if (_isCurrentJobRequest(request)) _isFetchingJob = false;
     }
   }
 
@@ -228,19 +272,22 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
     }
   }
 
-  Future<void> _loadJobSkills(String jobId, int request) async {
+  Future<void> _loadJobSkills(
+    String jobId,
+    int request,
+    Future<List<JobSkill>> Function(String) loadSkills,
+  ) async {
     try {
-      final skills =
-          await (widget.loadJobSkills?.call(jobId) ??
-              JobService.getJobSkills(jobId));
-      if (mounted && request == _jobRequest && jobId == widget.jobId) {
+      final skills = await loadSkills(jobId);
+      if (_isCurrentJobRequest(request)) {
         setState(() {
           _jobSkills = skills;
           _isLoadingSkills = false;
+          _skillsFailed = false;
         });
       }
     } catch (_) {
-      if (mounted && request == _jobRequest && jobId == widget.jobId) {
+      if (_isCurrentJobRequest(request) && _jobSkills == null) {
         setState(() {
           _skillsFailed = true;
           _isLoadingSkills = false;
@@ -294,7 +341,8 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
 
   void _showApplyModal() {
     if (_isApplied || _isSubmitting) return;
-    if (_job == null || !_job!.isActive) {
+    final job = _job;
+    if (job == null || !job.isActive) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('This job is unavailable for applications.'),
@@ -302,20 +350,23 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
       );
       return;
     }
-    final modalJobId = _job!.id;
+    final modalJobId = job.id;
     final isMobile = MediaQuery.of(context).size.width < 900;
 
     Widget buildModal(BuildContext dialogContext) => _ApplyModalWidget(
-      jobTitle: _job!.title,
+      jobTitle: job.title,
       companyInfo:
-          '${_job!.recruiterCompany} · ${_job!.location} · ${_job!.salaryLabel}',
+          '${job.recruiterCompany} · ${job.location} · ${job.salaryLabel}',
       initialResumeId: _selectedResume?.id,
       loadResumes: widget.loadApplyResumes,
       loadResumeDetail: widget.loadApplyResumeDetail,
       isMobile: isMobile,
       onSubmit: (resumeId, name, bytes, coverNote) {
         Navigator.of(dialogContext).pop();
-        if (mounted && widget.jobId == modalJobId && _job?.id == modalJobId) {
+        if (mounted &&
+            widget.jobId == modalJobId &&
+            _job?.id == modalJobId &&
+            _canApply) {
           _submitApplicationAndPoll(resumeId, name, bytes, coverNote);
         }
       },
@@ -1163,17 +1214,17 @@ class _CandidateJobDetailScreenState extends State<CandidateJobDetailScreen> {
                           : Colors.white,
                     ),
                   ),
-                  onPressed: _canApply ? _applyJob : null,
-                  child: Text(
-                    _isApplied
-                        ? 'Applied'
-                        : (_isSubmitting
-                              ? 'Submitting...'
-                              : _selectedResume == null
-                              ? 'Apply with a resume'
-                              : 'Continue to application'),
-                    style: AppType.button.style(context),
-                  ),
+                ),
+                onPressed: _canApply ? _applyJob : null,
+                child: Text(
+                  _isApplied
+                      ? 'Applied'
+                      : (_isSubmitting
+                            ? 'Submitting...'
+                            : _selectedResume == null
+                            ? 'Apply with a resume'
+                            : 'Continue to application'),
+                  style: AppType.button.style(context),
                 ),
               ),
               if (_applicationStateMessage != null) ...[

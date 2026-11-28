@@ -2,6 +2,7 @@ import 'package:skillsense_ai/theme/app_typography.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/recruiter_button_style.dart';
 import '../../widgets/mobile_edge_shadow_wrapper.dart';
+import '../../widgets/live_monitor_cards.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
 import 'dart:async';
 
@@ -413,19 +414,143 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            session.displayName,
-            style: AppType.h1.style(
-              context,
-              color: context.themeForeground(_text),
+          _sessionHeader(session),
+          const Divider(height: 22),
+          const SizedBox(height: 16),
+          if (session.target == null)
+            const LiveMonitorViewerCard(
+              status: 'unavailable',
+              message:
+                  'This interview’s authorized session could not be verified. Live playback and observations are unavailable.',
+            )
+          else
+            RecruiterObservationView(
+              key: ValueKey(session.target!.key),
+              target: session.target!,
+              liveMonitorStatus: session.liveMonitorStatus,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sessionHeader(_LiveSession session) {
+    final initials = session.displayName
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
+    final identity = Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: context.themeSurface(const Color(0xFFE0E9FF)),
+          ),
+          child: ExcludeSemantics(
+            child: Text(
+              initials,
+              style: AppType.h4.style(
+                context,
+                color: context.themeForeground(
+                  TypographyColors.recruiterAccent,
+                ),
+              ),
             ),
           ),
-          if (_sessions.length > 1)
-            DropdownButtonFormField<String>(
-              key: ValueKey(_selectedId),
-              initialValue: _selectedId,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  session.displayName,
+                  style: AppType.h1.style(
+                    context,
+                    color: context.themeForeground(_text),
+                  ),
+                ),
+              ),
+              Text(
+                'Live interview',
+                style: AppType.bodySm.style(
+                  context,
+                  color: context.secondaryTextColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final actions = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        MenuAnchor(
+          builder: (context, menu, _) => TextButton.icon(
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+            icon: const Icon(Icons.info_outline, size: 17),
+            label: const Text('Session details'),
+          ),
+          menuChildren: [
+            SizedBox(
+              width: 255,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (label, value) in [
+                      ('Interview', session.id),
+                      ('Session', session.target?.identity.sessionId),
+                      ('Application', session.applicationId),
+                    ]) ...[
+                      Text(
+                        label,
+                        style: AppType.caption.style(
+                          context,
+                          color: context.secondaryTextColor,
+                        ),
+                      ),
+                      SelectableText(
+                        value ?? 'Unavailable',
+                        style: AppType.bodySm.style(context),
+                      ),
+                      const SizedBox(height: 5),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_sessions.length > 1)
+          SizedBox(
+            width: 190,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(session.id),
+              initialValue: session.id,
+              isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Select interview to observe',
+                labelText: 'Interview session',
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                border: OutlineInputBorder(),
               ),
               items: [
                 for (final item in _sessions)
@@ -438,37 +563,36 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
                   ),
               ],
               onChanged: (id) {
+                if (id == null || id == _selectedId) return;
                 setState(() => _selectedId = id);
                 _load(silent: true);
               },
             ),
-          Text('Interview ${session.id}'),
-          const SizedBox(height: 16),
-          if (session.target == null)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text(
-                  'Observations unavailable: an authorized session and application identity could not be resolved. No session identifier is inferred from the interview ID.',
-                ),
-              ),
+          ),
+        if (session.target != null)
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).pushNamed(
+              '/recruiter/candidate-report',
+              arguments: session.target,
+            ),
+            icon: const Icon(Icons.description_outlined, size: 17),
+            label: const Text('Behavioral report'),
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth >= 820
+          ? Row(
+              children: [
+                Expanded(child: identity),
+                const SizedBox(width: 14),
+                actions,
+              ],
             )
-          else ...[
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pushNamed(
-                '/recruiter/candidate-report',
-                arguments: session.target,
-              ),
-              child: const Text('Open behavioral report for this session'),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [identity, const SizedBox(height: 10), actions],
             ),
-            RecruiterObservationView(
-              key: ValueKey(session.target!.key),
-              target: session.target!,
-              liveMonitorStatus: session.liveMonitorStatus,
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

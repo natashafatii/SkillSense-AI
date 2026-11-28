@@ -24,6 +24,9 @@ import 'dart:js_interop_unsafe';
 @JS('loadSkillSenseClerk')
 external JSPromise<ClerkJS> loadSkillSenseClerk(String publishableKey);
 
+@JS('listenSkillSenseClerkSession')
+external void listenSkillSenseClerkSession(ClerkJS clerk, JSFunction callback);
+
 // ═══════════════════════════════════════════════════════════════════════
 // Clerk (root instance)
 // ═══════════════════════════════════════════════════════════════════════
@@ -58,10 +61,6 @@ extension type ClerkJS._(JSObject _) implements JSObject {
 
   /// A callback lets Flutter own routing instead of Clerk's default redirect.
   external JSPromise<JSAny?> signOut([JSFunction? callback]);
-
-  /// `clerk.addListener(callback)` — invoked with the `ClerkClient` resource
-  /// whenever auth state changes.
-  external void addListener(JSFunction callback);
 }
 
 // ═══════════════════════════════════════════════════════════════════════

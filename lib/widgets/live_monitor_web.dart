@@ -3,6 +3,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'live_monitor_cards.dart';
 import 'package:web/web.dart' as web;
 import '../services/api_client.dart';
 import '../services/api_exception.dart';
@@ -27,6 +28,7 @@ external _Connection _open(
   bool reconnect,
   bool soundEnabled,
   JSFunction notify,
+  JSFunction renewTicket,
 );
 extension type _Connection._(JSObject _) implements JSObject {
   external void dispose();
@@ -34,7 +36,15 @@ extension type _Connection._(JSObject _) implements JSObject {
 }
 
 class LiveMonitor extends StatefulWidget {
-  const LiveMonitor({super.key, required this.sessionId, this.lifecycle});
+  const LiveMonitor({
+    super.key,
+    required this.sessionId,
+    this.lifecycle,
+    this.expanded = false,
+    this.onExpand,
+  });
+  final bool expanded;
+  final VoidCallback? onExpand;
   final String sessionId;
   final InterviewLifecycleController? lifecycle;
   @override
@@ -59,6 +69,7 @@ class _LiveMonitorState extends State<LiveMonitor> {
             ..playsInline = true
             ..style.width = '100%'
             ..style.height = '100%'
+            ..style.objectFit = 'contain'
             ..setAttribute('aria-label', 'Live candidate video'))
         : null;
     SessionScope.invalidations.addListener(_logout);
@@ -121,26 +132,32 @@ class _LiveMonitorState extends State<LiveMonitor> {
     try {
       final api = await ApiClient.getInstance();
       if (attempt != attempts.epoch) return;
-      final reply = await api.post(
-        '/interview-sessions/${widget.sessionId}/ws-ticket/',
-        data: {'purpose': role},
-        cancelToken: cancel,
-        options: Options(extra: {'refreshSessionToken': true}),
-      );
-      if (attempt != attempts.epoch) return;
-      final path = '/ws/monitor/${widget.sessionId}/$role/';
-      final data = reply.data;
-      if (data['socket_path'] != path ||
-          data['protocol_version'] != 1 ||
-          !DateTime.parse(data['expires_at']).isAfter(DateTime.now())) {
-        update('unavailable');
-        return;
+      Future<String?> ticket() async {
+        final reply = await api.post(
+          '/interview-sessions/${widget.sessionId}/ws-ticket/',
+          data: {'purpose': role},
+          cancelToken: cancel,
+          options: Options(extra: {'refreshSessionToken': true}),
+        );
+        if (attempt != attempts.epoch) return null;
+        final path = '/ws/monitor/${widget.sessionId}/$role/';
+        final data = reply.data;
+        if (data['socket_path'] != path ||
+            data['protocol_version'] != 1 ||
+            !DateTime.parse(data['expires_at']).isAfter(DateTime.now())) {
+          throw const FormatException();
+        }
+        return data['ticket'] as String;
       }
+
+      final initialTicket = await ticket();
+      if (initialTicket == null) return;
+      final path = '/ws/monitor/${widget.sessionId}/$role/';
       final base = Uri.base.resolve(ApiClient.baseUrl);
       final url = base.replace(
         scheme: base.scheme == 'https' ? 'wss' : 'ws',
         path: path,
-        queryParameters: {'ticket': data['ticket'] as String},
+        queryParameters: {'ticket': initialTicket},
       );
       final adapter = life?.media.adapter;
       final voice = life?.voice;
@@ -153,6 +170,7 @@ class _LiveMonitorState extends State<LiveMonitor> {
         reconnect,
         sound,
         ((JSString state) => update(state.toDart)).toJS,
+        (() => ticket().then((value) => value?.toJS).toJS).toJS,
       );
     } on DioException catch (error) {
       final code = error.response?.statusCode;
@@ -215,79 +233,50 @@ class _LiveMonitorState extends State<LiveMonitor> {
         'Live playback could not connect. You can try joining again.',
       _ => 'Join to watch the interview. Sound starts muted.',
     };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Live interview',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Semantics(liveRegion: true, child: Text(message)),
-            const SizedBox(height: 12),
-            ColoredBox(
-              color: Colors.black,
-              child: SizedBox(
-                height: 250,
-                child: HtmlElementView.fromTagName(
-                  key: const ValueKey('live-interview-video'),
-                  tagName: 'div',
-                  onElementCreated: (element) {
-                    if (!mounted) return;
-                    final surface = element as web.HTMLElement
-                      ..style.width = '100%'
-                      ..style.height = '100%';
-                    surface.append(video!);
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton(
-                  onPressed: status == 'ended'
-                      ? null
-                      : () {
-                          if (joined) {
-                            stop();
-                            setState(() => status = 'idle');
-                          } else {
-                            attempts.failures = 0;
-                            unawaited(join());
-                          }
-                        },
-                  child: Text(
-                    joined ? 'Leave live interview' : 'Join live interview',
-                  ),
-                ),
-                TextButton(
-                  onPressed:
-                      connection == null ||
-                          !const {'live', 'enableSound'}.contains(status)
-                      ? null
-                      : () async {
-                          final attempt = attempts.epoch;
-                          final enabled = !sound;
-                          final ok = await connection!.sound(enabled).toDart;
-                          if (mounted && attempt == attempts.epoch) {
-                            setState(() {
-                              sound = enabled && ok.toDart;
-                              status = ok.toDart ? 'live' : 'enableSound';
-                            });
-                          }
-                        },
-                  child: Text(sound ? 'Mute sound' : 'Enable sound'),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final canUseSound =
+        connection != null && const {'live', 'enableSound'}.contains(status);
+    return LiveMonitorViewerCard(
+      status: status,
+      message: message,
+      joined: joined,
+      sound: sound,
+      expanded: widget.expanded,
+      onExpand: canUseSound || widget.expanded ? widget.onExpand : null,
+      video: HtmlElementView.fromTagName(
+        key: const ValueKey('live-interview-video'),
+        tagName: 'div',
+        onElementCreated: (element) {
+          if (!mounted) return;
+          final surface = element as web.HTMLElement
+            ..style.width = '100%'
+            ..style.height = '100%';
+          surface.append(video!);
+        },
       ),
+      onJoinOrLeave: status == 'ended'
+          ? null
+          : () {
+              if (joined) {
+                stop();
+                setState(() => status = 'idle');
+              } else {
+                attempts.failures = 0;
+                unawaited(join());
+              }
+            },
+      onSound: canUseSound
+          ? () async {
+              final attempt = attempts.epoch;
+              final enabled = !sound;
+              final ok = await connection!.sound(enabled).toDart;
+              if (mounted && attempt == attempts.epoch) {
+                setState(() {
+                  sound = enabled && ok.toDart;
+                  status = ok.toDart ? 'live' : 'enableSound';
+                });
+              }
+            }
+          : null,
     );
   }
 }

@@ -75,18 +75,10 @@ class _InterviewMediaPanelState extends State<InterviewMediaPanel>
       final enabled = media.isCurrent && !media.busy;
       final brightness = widget.brightness ?? Theme.of(context).brightness;
       final dark = brightness == Brightness.dark;
-      final surface = dark
-          ? const Color(0xFF172132)
-          : context.themeSurface(Colors.white);
-      final ink = dark
-          ? const Color(0xFFF1F5F9)
-          : context.themeForeground(const Color(0xFF0F172A));
-      final muted = dark
-          ? const Color(0xFFABB9CC)
-          : context.themeForeground(const Color(0xFF64748B));
-      final border = dark
-          ? const Color(0xFF334155)
-          : context.themeOutline(const Color(0xFFE2E8F0));
+      final surface = dark ? const Color(0xFF172132) : Colors.white;
+      final ink = dark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
+      final muted = dark ? const Color(0xFFABB9CC) : const Color(0xFF64748B);
+      final border = dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
       final tint = dark ? const Color(0xFF223448) : const Color(0xFFF1F8F7);
       const teal = Color(0xFF0A8A76);
       final accent = dark ? const Color(0xFF5EEAD4) : teal;

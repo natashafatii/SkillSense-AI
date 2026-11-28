@@ -27,9 +27,13 @@ class _Transport implements HttpClientAdapter {
 
 void main() {
   test(
-    'staging define is shared by authentication and authenticated API',
+    'configured or default API base is shared by authentication and authenticated API',
     () async {
-      expect(ApiClient.baseUrl, 'https://staging.example.test/api');
+      const configured = String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'http://127.0.0.1:8000/api',
+      );
+      expect(ApiClient.baseUrl, configured.replaceFirst(RegExp(r'/+$'), ''));
       expect(ApiClient.authenticationClient.options.baseUrl, ApiClient.baseUrl);
       ApiClient.setTokenSupplier(() async => 'test-session');
       final dio = await ApiClient.getInstance();

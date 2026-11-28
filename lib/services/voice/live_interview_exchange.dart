@@ -27,22 +27,31 @@ LiveInterviewExchange liveInterviewExchange(
 
   final patterns = bank.map(_words).toList(growable: false);
   int? active;
-  var collecting = false;
   final candidate = <String>[];
+  final number = snapshot?.questionNumber;
   var agentSpeech = '';
   for (final turn in turns) {
     final text = turn.text.trim();
     if (text.isEmpty) continue;
     if (turn.role == 'user') {
       agentSpeech = '';
-      if (collecting) candidate.add(text);
+      if (active != null) candidate.add(text);
       continue;
     }
     if (turn.role != 'agent') continue;
 
+    // The interviewer can acknowledge or clarify while an answer is in
+    // progress. Only a different numbered question closes the guarded answer.
+    final opening = _numberedQuestion.firstMatch(text);
+    if (guarded != null &&
+        number != null &&
+        opening != null &&
+        int.tryParse(opening.group(1)!) != number) {
+      if (active != null) break;
+      agentSpeech = '';
+      continue;
+    }
     // The provider can split the question into several adjacent utterances.
-    // Keep the joined wording until the candidate speaks.
-    if (guarded != null && candidate.isNotEmpty) collecting = false;
     final spoken = _words(text);
     agentSpeech = agentSpeech.isEmpty ? spoken : '$agentSpeech $spoken';
     int? match;
@@ -56,11 +65,16 @@ LiveInterviewExchange liveInterviewExchange(
     }
     if (match != null) {
       active = match;
-      candidate.clear();
-      collecting = true;
+      if (guarded == null) candidate.clear();
       agentSpeech = '';
     }
   }
+  final browserAnswer = candidate.join(' ');
+  final serverAnswer = snapshot?.liveAnswer ?? '';
+  final browserWords = _words(browserAnswer);
+  final serverExtendsBrowser =
+      browserWords.isNotEmpty &&
+      _words(serverAnswer).startsWith('$browserWords ');
   return (
     number: guarded != null
         ? snapshot?.questionNumber
@@ -68,13 +82,17 @@ LiveInterviewExchange liveInterviewExchange(
         ? null
         : active + 1,
     question: guarded ?? (active == null ? null : bank[active]),
-    answer: candidate.isNotEmpty
-        ? candidate.join(' ')
-        : snapshot?.liveAnswer ?? '',
+    answer: browserAnswer.isEmpty || serverExtendsBrowser
+        ? serverAnswer
+        : browserAnswer,
   );
 }
 
 final _wordBreaks = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+final _numberedQuestion = RegExp(
+  r'^question\s+(\d+)[.:]',
+  caseSensitive: false,
+);
 
 String _words(String value) =>
     value.toLowerCase().replaceAll(_wordBreaks, ' ').trim();

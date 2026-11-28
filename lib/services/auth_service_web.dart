@@ -307,8 +307,9 @@ class AuthServiceWeb
     _initialised = true;
 
     // Listen for auth state changes from clerk-js.
-    _clerk.addListener(
-      ((JSAny? _) {
+    listenSkillSenseClerkSession(
+      _clerk,
+      (() {
         _authStreamController.add(isSignedIn);
       }).toJS,
     );

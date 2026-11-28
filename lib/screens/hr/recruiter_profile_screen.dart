@@ -1,3 +1,5 @@
+import '../../services/session_scope.dart';
+import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
 import '../../widgets/phone_country_picker.dart';
 import '../../widgets/country_code_phone_field.dart';
@@ -6,7 +8,6 @@ import 'package:skillsense_ai/widgets/recruiter_button_style.dart';
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +51,11 @@ class _Palette {
 }
 
 class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
+  final _session = SessionScope.generation;
+  bool get _current => mounted && _session == SessionScope.generation;
+  static const _calendarEnabled = bool.fromEnvironment(
+    'ENABLE_RECRUITER_CALENDAR',
+  );
   static const _keys = ['name', 'email', 'phone', 'company', 'timeZone'];
   static const _labels = [
     'Full name',
@@ -64,7 +70,6 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
   final _mobileScroll = ScrollController();
   int _tab = 0;
   String _company = '';
-  String _position = '';
   String _timeZone = 'Asia/Karachi';
   String get _timeZoneLabel => _timeZone == 'Asia/Karachi'
       ? 'Pakistan Standard Time (UTC+5)'
@@ -140,7 +145,6 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
             _values[key] = '';
           }
           _company = '';
-          _position = '';
           _timeZone = 'Asia/Karachi';
           _setup = _defaultWorkspaceSetup();
           _setupInvalid = false;
@@ -183,7 +187,6 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
     _values['email'] = (profile['email'] ?? nested['email'])?.toString() ?? '';
     _values['phone'] = read('phone');
     _company = read('company_name').trim();
-    _position = read('position').trim();
     _timeZone = read('time_zone').trim();
     if (_timeZone.isEmpty) _timeZone = 'Asia/Karachi';
     _firstName = nested['first_name']?.toString() ?? '';
@@ -277,6 +280,12 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
                         final url =
                             ProfileService.resolveRecruiterProfileImageUrl(
                               imageUrl,
+                              pixels:
+                                  (size *
+                                          MediaQuery.devicePixelRatioOf(
+                                            context,
+                                          ))
+                                      .ceil(),
                             );
                         Widget fallback() => Center(
                           child: _avatarInitialsWidget(
@@ -295,6 +304,7 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
                               Image.network(
                                 url,
                                 fit: BoxFit.cover,
+                                filterQuality: FilterQuality.high,
                                 errorBuilder: (_, _, _) => fallback(),
                                 loadingBuilder: (context, child, progress) =>
                                     progress == null ? child : fallback(),
@@ -441,13 +451,13 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
   }
 
   Future<void> _pickProfilePhoto() async {
+    if (!_current) return;
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
+      final result = await pickSessionFiles(
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
         withData: true,
       );
-      if (!mounted) return;
+      if (!_current) return;
       if (result == null || result.files.isEmpty) return;
       final file = result.files.single;
       final extension = file.name.split('.').last.toLowerCase();
@@ -463,16 +473,17 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
       }
       await _showPhotoPreview(file.bytes!, file.name);
     } catch (_) {
-      if (mounted) _toast("Couldn't open files. Try again.");
+      if (_current) _toast("Couldn't open files. Try again.");
     }
   }
 
   Future<void> _takeProfilePhoto() async {
+    if (!_current) return;
     try {
       final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (!mounted || photo == null) return;
+      if (!_current || photo == null) return;
       final bytes = await photo.readAsBytes();
-      if (!mounted) return;
+      if (!_current) return;
       final extension = photo.name.split('.').last.toLowerCase();
       if (!const {'jpg', 'jpeg', 'png', 'webp'}.contains(extension) ||
           bytes.length > 5 * 1024 * 1024) {
@@ -481,7 +492,7 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
       }
       await _showPhotoPreview(bytes, photo.name);
     } catch (_) {
-      if (mounted) _toast("Couldn't open camera. Try again.");
+      if (_current) _toast("Couldn't open camera. Try again.");
     }
   }
 
@@ -497,7 +508,7 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
       response = await ProfileService.getRecruiterSettings();
       imageUrl = ProfileService.recruiterProfileImageUrlFrom(response);
     }
-    if (!mounted) return;
+    if (!_current) return;
     final updatedUser = response['user'];
     final updated = updatedUser is Map
         ? updatedUser
@@ -533,7 +544,7 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) {
           Future<void> submit() async {
-            if (busy) return;
+            if (busy || !_current) return;
             refresh(() => busy = true);
             final previousUrl = _profileImageUrl;
             try {
@@ -928,7 +939,12 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
   }
 
   void _readWorkspaceSetup(Map<String, dynamic> profile) {
-    final steps = profile['workspace_setup'];
+    final serverSteps = profile['workspace_setup'];
+    final steps = !_calendarEnabled && serverSteps is List
+        ? serverSteps
+              .where((step) => step is! Map || step['id'] != 'calendar')
+              .toList()
+        : serverSteps;
     final calendarConnected = profile['calendar_connected'] == true;
     _setupInvalid = false;
     if (steps == null || (steps is List && steps.isEmpty)) {
@@ -974,13 +990,14 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
       'label': 'Add company details',
       'complete': useProfile && _company.isNotEmpty,
     },
-    {
-      'id': 'calendar',
-      'label': calendarConnected
-          ? 'Google Calendar connected'
-          : 'Connect your calendar',
-      'complete': calendarConnected,
-    },
+    if (_calendarEnabled)
+      {
+        'id': 'calendar',
+        'label': calendarConnected
+            ? 'Google Calendar connected'
+            : 'Connect your calendar',
+        'complete': calendarConnected,
+      },
   ];
 
   Future<void> _connectCalendar() async {
@@ -1110,56 +1127,59 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
     final timeZone = _timeZoneLabel;
     final identity = Row(
       children: [
-        SizedBox.square(
-          dimension: narrow ? 78 : 92,
-          child: Stack(
-            clipBehavior: Clip.none,
-            fit: StackFit.expand,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: progress),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 300),
-                builder: (context, value, _) => CircularProgressIndicator(
-                  value: value,
-                  strokeWidth: 4,
-                  backgroundColor: c.border,
-                  color: c.success,
-                  strokeCap: StrokeCap.round,
-                  semanticsLabel: 'Workspace setup progress',
+        Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: SizedBox.square(
+            dimension: narrow ? 78 : 92,
+            child: Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: progress),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 300),
+                  builder: (context, value, _) => CircularProgressIndicator(
+                    value: value,
+                    strokeWidth: 4,
+                    backgroundColor: c.border,
+                    color: c.success,
+                    strokeCap: StrokeCap.round,
+                    semanticsLabel: 'Workspace setup progress',
+                  ),
                 ),
-              ),
-              Center(
-                child: _profileAvatar(c, narrow ? 66 : 78, narrow ? 25 : 30),
-              ),
-              if (!_loading &&
-                  _loadError == null &&
-                  !_setupInvalid &&
-                  _setup.isNotEmpty)
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  bottom: -6,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        border: Border.all(color: c.border),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        '${(progress * 100).round()}%',
-                        style: _style(c, AppType.caption, color: c.success),
+                Center(
+                  child: _profileAvatar(c, narrow ? 66 : 78, narrow ? 25 : 30),
+                ),
+                if (!_loading &&
+                    _loadError == null &&
+                    !_setupInvalid &&
+                    _setup.isNotEmpty)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: -22,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surface,
+                          border: Border.all(color: c.border),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          '${(progress * 100).round()}%',
+                          style: _style(c, AppType.caption, color: c.success),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         SizedBox(width: narrow ? 14 : 22),
@@ -1810,7 +1830,9 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
                           style: _style(c, AppType.caption),
                         ),
                       ),
-                      if (step['complete'] != true && step['id'] == 'calendar')
+                      if (_calendarEnabled &&
+                          step['complete'] != true &&
+                          step['id'] == 'calendar')
                         _button(
                           c,
                           'Connect',

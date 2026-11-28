@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import '../services/profile_service.dart';
 import 'app_tooltip.dart';
 import 'workspace_rail_layout.dart';
+import 'sidebar_account_card.dart';
 
 /// The destinations are shared by the desktop rail, mobile drawer and search.
 class RecruiterDestination {
@@ -419,111 +420,54 @@ class _RecruiterSideNavState extends State<RecruiterSideNav> {
         final sessionImageUrl = ProfileService.recruiterProfileImageUrlFrom(
           user ?? const <String, dynamic>{},
         );
-        Widget accountInitials(String initials) => Text(
-          initials,
-          style: AppType.caption.style(context, color: _accent),
-        );
-        return AppTooltip(
-          message: name.isNotEmpty ? name : 'Account',
-          position: TooltipPosition.right,
-          child: InkWell(
-            key: const Key('recruiter-account'),
-            onTap: () => _navigate('/recruiter/profile'),
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              padding: const EdgeInsets.only(top: 9),
-              child: Row(
-                mainAxisAlignment: _expanded
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
-                children: [
-                  ValueListenableBuilder<bool>(
-                    valueListenable:
-                        ProfileService.recruiterAvatarLoadedNotifier,
-                    builder: (context, profileLoaded, _) =>
-                        ValueListenableBuilder<String>(
-                          valueListenable: ProfileService
-                              .recruiterProfileImageInitialsNotifier,
-                          builder: (context, profileInitials, _) =>
-                              ValueListenableBuilder<String?>(
-                                valueListenable: ProfileService
-                                    .recruiterProfileImageUrlNotifier,
-                                builder: (context, imageUrl, _) {
-                                  final initials = profileLoaded
-                                      ? profileInitials
-                                      : sessionInitials;
-                                  final resolved =
-                                      ProfileService.resolveRecruiterProfileImageUrl(
-                                        profileLoaded
-                                            ? imageUrl
-                                            : sessionImageUrl,
-                                      );
-                                  return Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      color: context.themeSurface(
-                                        const Color(0xFFE0E9FF),
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: ClipOval(
-                                      child: resolved == null
-                                          ? Center(
-                                              child: accountInitials(initials),
-                                            )
-                                          : Image.network(
-                                              resolved,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, _, _) => Center(
-                                                child: accountInitials(
-                                                  initials,
-                                                ),
-                                              ),
-                                              loadingBuilder:
-                                                  (context, child, progress) =>
-                                                      progress == null
-                                                      ? child
-                                                      : Center(
-                                                          child:
-                                                              accountInitials(
-                                                                initials,
-                                                              ),
-                                                        ),
-                                            ),
-                                    ),
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: _expanded ? 12 : 6,
+            vertical: 9,
+          ),
+          child: AppTooltip(
+            message: name.isNotEmpty ? name : 'Account',
+            position: TooltipPosition.right,
+            child: SidebarAccountCard(
+              key: const Key('recruiter-account'),
+              name: name.isEmpty ? 'Recruiter' : name,
+              email: email,
+              expanded: _expanded,
+              accent: _accent,
+              selected: widget.currentRoute == '/recruiter/profile',
+              onTap: () => _navigate('/recruiter/profile'),
+              avatar: (initialsStyle) => ValueListenableBuilder<bool>(
+                valueListenable: ProfileService.recruiterAvatarLoadedNotifier,
+                builder: (context, profileLoaded, _) =>
+                    ValueListenableBuilder<String>(
+                      valueListenable:
+                          ProfileService.recruiterProfileImageInitialsNotifier,
+                      builder: (context, profileInitials, _) =>
+                          ValueListenableBuilder<String?>(
+                            valueListenable:
+                                ProfileService.recruiterProfileImageUrlNotifier,
+                            builder: (context, imageUrl, _) {
+                              final initials = profileLoaded
+                                  ? profileInitials
+                                  : sessionInitials;
+                              final resolved =
+                                  ProfileService.resolveRecruiterProfileImageUrl(
+                                    profileLoaded ? imageUrl : sessionImageUrl,
                                   );
-                                },
-                              ),
-                        ),
-                  ),
-                  if (_expanded) ...[
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name.isEmpty ? 'Recruiter' : name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.bodySm.style(
-                              context,
-                              weight: FontWeight.w600,
-                              color: context.primaryTextColor,
-                            ),
+                              final fallback = Center(
+                                child: Text(initials, style: initialsStyle),
+                              );
+                              if (resolved == null) return fallback;
+                              return Image.network(
+                                resolved,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => fallback,
+                                loadingBuilder: (context, child, progress) =>
+                                    progress == null ? child : fallback,
+                              );
+                            },
                           ),
-                          Text(
-                            email,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.secondaryCaption,
-                          ),
-                        ],
-                      ),
                     ),
-                  ],
-                ],
               ),
             ),
           ),

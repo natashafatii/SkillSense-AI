@@ -117,14 +117,15 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // LEFT PANEL (shared widget)
-                            WebAuthLeftPanel(
-                              eyebrow: AppConstants.forgotWebEyebrow,
-                              headline: AppConstants.forgotWebHeadline,
-                              body: AppConstants.forgotWebBody,
-                              point1: AppConstants.forgotWebPoint1,
-                              point2: AppConstants.forgotWebPoint2,
-                              point3: AppConstants.forgotWebPoint3,
-                            ),
+                            if (constraints.maxWidth >= 900)
+                              WebAuthLeftPanel(
+                                eyebrow: AppConstants.forgotWebEyebrow,
+                                headline: AppConstants.forgotWebHeadline,
+                                body: AppConstants.forgotWebBody,
+                                point1: AppConstants.forgotWebPoint1,
+                                point2: AppConstants.forgotWebPoint2,
+                                point3: AppConstants.forgotWebPoint3,
+                              ),
 
                             // RIGHT PANEL
                             Expanded(

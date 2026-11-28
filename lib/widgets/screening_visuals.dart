@@ -456,7 +456,6 @@ class ScreeningDialog extends StatelessWidget {
 }
 
 const _muted = ScreeningStyle.muted;
-const _line = ScreeningStyle.line;
 
 class ScreeningCommandBar extends StatelessWidget {
   const ScreeningCommandBar({
@@ -621,21 +620,21 @@ class ScreeningCommandBar extends StatelessWidget {
     VoidCallback tap,
     Widget child,
   ) => Tooltip(
-        message: label,
-        child: SizedBox(
-          width: width,
-          height: 34,
-          child: Material(
-            color: ScreeningStyle.surface(context),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(color: ScreeningStyle.outline(context)),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(onTap: tap, child: child),
-          ),
+    message: label,
+    child: SizedBox(
+      width: width,
+      height: 34,
+      child: Material(
+        color: ScreeningStyle.surface(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: ScreeningStyle.outline(context)),
         ),
-      );
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: tap, child: child),
+      ),
+    ),
+  );
 }
 
 class ScreeningBackground extends CustomPainter {

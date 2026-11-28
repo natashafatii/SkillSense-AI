@@ -13,7 +13,6 @@ import '../../models/resume_detail.dart';
 import '../../models/recruitment_evidence.dart';
 import '../../models/screening_assessment.dart';
 import '../../services/api_exception.dart';
-import '../../services/app_theme_controller.dart';
 import '../../services/application_service.dart';
 import '../../services/foreground_poller.dart';
 import '../../services/job_service.dart';

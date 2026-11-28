@@ -64,6 +64,10 @@ class AuthService {
 
   static Future<String?> refreshSessionToken() async {
     if (!isAuthenticated) return null;
+    return _refreshSdkToken();
+  }
+
+  static Future<String?> _refreshSdkToken() {
     final service = instance;
     if (service case final SessionTokenRefreshService refreshable) {
       return refreshable.refreshSessionToken();
@@ -116,6 +120,14 @@ class AuthService {
   static bool get isGoogleCallback =>
       instance is GoogleOAuthService &&
       (instance as GoogleOAuthService).isGoogleCallback;
+
+  static Future<bool> recoverNativeGoogleCallback() async =>
+      instance is NativeOAuthRecoveryService &&
+      await (instance as NativeOAuthRecoveryService).recoverGoogleCallback();
+
+  static Future<bool> acceptNativeGoogleCallback(Uri uri) async =>
+      instance is NativeOAuthCallbackService &&
+      await (instance as NativeOAuthCallbackService).acceptGoogleCallback(uri);
 
   static GoogleOAuthService get _googleOAuth {
     final service = instance;
@@ -537,18 +549,43 @@ class AuthService {
       throw StateError('Please sign in again.');
     }
     try {
-      final token = await instance.getSessionToken();
-      if (epoch != SessionScope.generation) {
-        throw StateError('Session changed.');
+      bool currentIdentity() =>
+          epoch == SessionScope.generation &&
+          instance.userId == userId &&
+          instance.isSignedIn;
+
+      Future<Response<dynamic>> readIdentity(String? token) {
+        if (!currentIdentity()) {
+          throw StateError('Session changed.');
+        }
+        if (token == null || token.isEmpty) {
+          throw StateError('Please sign in again.');
+        }
+        return ApiClient.authenticationClient.get(
+          '/users/me/',
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+        );
       }
-      if (token == null) throw StateError('Please sign in again.');
-      final response = await ApiClient.authenticationClient.get(
-        '/users/me/',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
+
+      final token = await instance.getSessionToken();
+      late final Response<dynamic> response;
+      if (token == null || token.isEmpty) {
+        if (!currentIdentity()) {
+          throw StateError('Session changed.');
+        }
+        response = await readIdentity(await _refreshSdkToken());
+      } else {
+        try {
+          response = await readIdentity(token);
+        } on DioException catch (error) {
+          if (error.response?.statusCode != 401 || !currentIdentity()) {
+            rethrow;
+          }
+          response = await readIdentity(await _refreshSdkToken());
+        }
+      }
       final data = Map<String, dynamic>.from(response.data as Map);
-      if (epoch != SessionScope.generation ||
-          instance.userId != userId ||
+      if (!currentIdentity() ||
           data['clerk_id'] != userId ||
           data['is_active'] != true ||
           !['CANDIDATE', 'RECRUITER', 'ADMIN'].contains(data['role'])) {

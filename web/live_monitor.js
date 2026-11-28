@@ -1,11 +1,12 @@
 // One instance per authenticated socket. Closing it never stops borrowed tracks.
-window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconnect, soundEnabled, report) {
+window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconnect, soundEnabled, report, renewTicket) {
   const socket = new WebSocket(url);
   let config, pc, controller, generation, closed = false, sound = soundEnabled;
-  let watchdog, negotiation, borrowedCamera;
+  let watchdog, negotiation, disconnectGrace, borrowedCamera, renewing = false;
   const began = performance.now();
   function dropPeer() {
     clearTimeout(negotiation);
+    clearTimeout(disconnectGrace);
     controller?.abort();
     controller = null;
     pc?.close();
@@ -26,7 +27,7 @@ window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconne
   window.addEventListener('pagehide', leave);
   function heartbeat() {
     clearTimeout(watchdog);
-    watchdog = setTimeout(() => finish('reconnecting'), 8000);
+    watchdog = setTimeout(() => finish('reconnecting'), 12000);
   }
   heartbeat();
   async function sendDescription(peer, description) {
@@ -62,7 +63,16 @@ window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconne
     negotiation = setTimeout(() => finish('reconnecting'), 22000);
     peer.onconnectionstatechange = async () => {
       if (pc !== peer || closed) return;
-      if (['failed','disconnected'].includes(peer.connectionState)) finish('reconnecting');
+      clearTimeout(disconnectGrace);
+      if (['failed', 'closed'].includes(peer.connectionState)) {
+        finish('reconnecting');
+        return;
+      }
+      if (peer.connectionState === 'disconnected') {
+        disconnectGrace = setTimeout(() => {
+          if (pc === peer && peer.connectionState === 'disconnected') finish('reconnecting');
+        }, 6000);
+      }
       if (peer.connectionState === 'connected') {
         if (role === 'camera') { clearTimeout(negotiation); report('live'); }
       }
@@ -89,7 +99,7 @@ window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconne
       peer.ontrack = ({track}) => {
         if (pc !== peer) return;
         stream.addTrack(track);
-        if (stream.getTracks().length === 2) video.play().catch(async () => {
+        if (track.kind === 'video') video.play().catch(async () => {
           if (pc !== peer) return;
           sound = false;
           video.muted = true;
@@ -118,6 +128,20 @@ window.openSkillSenseMonitor = function(url, role, camera, voice, video, reconne
       const data = JSON.parse(event.data);
       if (data.type === 'ready') { config = data.config; report('waiting'); }
       else if (data.type === 'presence') { heartbeat(); activeGeneration = data.generation; await presence(data.generation); }
+      else if (data.type === 'renew') {
+        if (renewing || !renewTicket) return;
+        renewing = true;
+        try {
+          const ticket = await renewTicket();
+          if (ticket && !closed && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({type: 'renew', ticket}));
+          }
+        } catch (_) {
+          // The server closes the old lease if it cannot be renewed.
+        } finally {
+          renewing = false;
+        }
+      }
       else if (pc && data.generation === generation) {
         const peer = pc;
         await peer.setRemoteDescription({type:data.type, sdp:data.sdp});

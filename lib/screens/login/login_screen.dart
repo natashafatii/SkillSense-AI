@@ -10,6 +10,7 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_constants.dart';
 import '../../widgets/gradient_background.dart';
 import '../../services/auth_service.dart';
+import '../../services/role_home_route.dart';
 import '../../services/profile_service.dart';
 import 'login_screen_web.dart';
 import 'login_error_message.dart';
@@ -67,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> _googleSignIn() async {
     if (_isLoading) return;
+    FocusScope.of(context).unfocus();
     final role = AuthService.normalizeRole(widget.selectedRole);
     setState(() {
       _isLoading = true;
@@ -77,7 +79,10 @@ class _LoginScreenState extends State<LoginScreen>
     } catch (error) {
       if (mounted) {
         setState(
-          () => _loginError = error.toString().replaceFirst('Exception: ', ''),
+          () => _loginError = error.toString().replaceFirst(
+            RegExp(r'^(Bad state|Exception): '),
+            '',
+          ),
         );
       }
     } finally {
@@ -230,20 +235,19 @@ class _LoginScreenState extends State<LoginScreen>
           (updatedUserData?['role']?.toString().toUpperCase()) ??
           AuthService.getUserRole().toUpperCase();
 
-      if (role == 'RECRUITER' || role == 'ADMIN') {
-        if (!mounted) return;
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      } else {
+      if (role != 'ADMIN' && role != 'RECRUITER') {
         try {
           await ProfileService.getCandidateProfile();
         } catch (_) {
-          // Ignore fetch errors during login (e.g. 404 profile doesn't exist yet)
+          // A missing profile does not prevent opening the candidate workspace.
         }
-        if (!mounted) return;
-        Navigator.pushReplacementNamed(context, '/candidate/home');
       }
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(homeRouteForRole(role), (_) => false);
     } catch (e) {
-      if (kDebugMode) debugPrint('Login failed: $e');
+      if (kDebugMode) debugPrint('Sign-in failed.');
       if (mounted) {
         setState(() {
           _loginError = e is RoleMismatchException
@@ -284,6 +288,13 @@ class _LoginScreenState extends State<LoginScreen>
     AuthService.expectedLoginRole = AuthService.normalizeRole(
       widget.selectedRole,
     );
+    final signInRoute = ModalRoute.of(context);
+    void backToSignIn() {
+      Navigator.of(
+        context,
+      ).popUntil((route) => route == signInRoute || route.isFirst);
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -322,29 +333,21 @@ class _LoginScreenState extends State<LoginScreen>
                             await AuthService.fetchCurrentUser();
                             if (!mounted) return;
                             _snack('Password updated successfully.');
-                            final route =
-                                AuthService.getUserRole() == 'RECRUITER'
-                                ? '/dashboard'
-                                : '/candidate/home';
+                            final route = homeRouteForRole(
+                              AuthService.getUserRole(),
+                            );
                             Navigator.pushNamedAndRemoveUntil(
                               context,
                               route,
                               (_) => false,
                             );
                           },
-                          onIgnore: () {
-                            Navigator.popUntil(
-                              context,
-                              (route) => route.isFirst,
-                            );
-                          },
+                          onIgnore: backToSignIn,
                         ),
                       ),
                     );
                   },
-                  onBackToSignIn: () {
-                    Navigator.popUntil(context, (route) => route.isFirst);
-                  },
+                  onBackToSignIn: backToSignIn,
                   onUseDifferentEmail: () {
                     Navigator.pop(context);
                     _openForgotPassword();
@@ -580,50 +583,47 @@ class _LoginScreenState extends State<LoginScreen>
                               const SizedBox(height: 6),
 
                               // ── Remember me + Forgot Password ──────────────
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
                                 children: [
-                                  Flexible(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: Checkbox(
-                                            value: _rememberMe,
-                                            activeColor: _loginAccent,
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
-                                            side: BorderSide(
-                                              color: const Color(0xFFBBBBBB),
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(4),
-                                            ),
-                                            onChanged: (v) => setState(
-                                              () => _rememberMe = v ?? false,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Checkbox(
+                                          value: _rememberMe,
+                                          activeColor: _loginAccent,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          side: BorderSide(
+                                            color: const Color(0xFFBBBBBB),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              4,
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            AppConstants.rememberMe,
-                                            style: GoogleFonts.publicSans(
-                                              fontSize: 13,
-                                              color: context.themeForeground(
-                                                const Color(0xFF555555),
-                                              ),
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                                          onChanged: (v) => setState(
+                                            () => _rememberMe = v ?? false,
                                           ),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          AppConstants.rememberMe,
+                                          style: GoogleFonts.publicSans(
+                                            fontSize: 13,
+                                            color: context.themeForeground(
+                                              const Color(0xFF555555),
+                                            ),
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   TextButton(
                                     onPressed: _openForgotPassword,
@@ -661,11 +661,13 @@ class _LoginScreenState extends State<LoginScreen>
                                         )
                                       : PreAuthButtonStyle.active(
                                           ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.buttonBlue,
+                                            backgroundColor:
+                                                AppColors.buttonBlue,
                                             foregroundColor: Colors.white,
                                             elevation: 0,
                                             shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(14),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
                                             ),
                                           ),
                                         ),
@@ -748,13 +750,15 @@ class _LoginScreenState extends State<LoginScreen>
                                         height: 24,
                                       ),
                                       const SizedBox(width: 12),
-                                      Text(
-                                        'Sign in with Google',
-                                        style: GoogleFonts.publicSans(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          color: context.themeForeground(
-                                            AppColors.textDark,
+                                      Flexible(
+                                        child: Text(
+                                          'Sign in with Google',
+                                          style: GoogleFonts.publicSans(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w500,
+                                            color: context.themeForeground(
+                                              AppColors.textDark,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -762,54 +766,11 @@ class _LoginScreenState extends State<LoginScreen>
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
-
-                              // ── Continue with Facebook ─────────────────────
-                              PointerGestureDetector(
-                                onTap: () =>
-                                    _snack(AppConstants.continueWithFacebook),
-                                child: Container(
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: context.themeSurface(
-                                      AppColors.white,
-                                    ),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: context.themeOutline(
-                                        AppColors.socialBorder,
-                                      ),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SvgPicture.asset(
-                                        'assets/icons/facebook.svg',
-                                        width: 24,
-                                        height: 24,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Text(
-                                        AppConstants.continueWithFacebook,
-                                        style: GoogleFonts.publicSans(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          color: context.themeForeground(
-                                            AppColors.textDark,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 32),
+                              const SizedBox(height: 24),
 
                               // ── Don't have an account? Sign Up ─────────────
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              Wrap(
+                                alignment: WrapAlignment.center,
                                 children: [
                                   Text(
                                     AppConstants.noAccount,

@@ -227,6 +227,7 @@ class _RecruiterInterviewDashboardState
     Duration? position,
     bool resume = false,
     bool videoOnly = false,
+    bool retryAudio = true,
   }) async {
     final token = _request;
     if (token == null || !_current(token) || _recordingLoading) return;
@@ -290,7 +291,15 @@ class _RecruiterInterviewDashboardState
     try {
       await player.initialize().timeout(const Duration(seconds: 15));
     } catch (_) {
+      if (!_current(token) || _player != player) return;
       _failPlayback(player);
+      if (!hasVideo && retryAudio) {
+        await _openRecording(
+          position: position,
+          resume: resume,
+          retryAudio: false,
+        );
+      }
       return;
     }
     if (!_current(token) || _player != player) return;
@@ -426,23 +435,7 @@ class _RecruiterInterviewDashboardState
                   : null,
             ),
             const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, bounds) {
-                final events = _eventsPanel(context);
-                final expression = _expressionPanel();
-                if (bounds.maxWidth < 350) {
-                  return Column(spacing: 14, children: [events, expression]);
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 14,
-                  children: [
-                    Expanded(child: events),
-                    Expanded(child: expression),
-                  ],
-                );
-              },
-            ),
+            _eventsPanel(context),
           ],
         );
         final evidence = _answersPanel(
@@ -830,88 +823,6 @@ class _RecruiterInterviewDashboardState
     );
   }
 
-  Widget _expressionPanel() {
-    final report = _behavior?.report;
-    const colors = [
-      Color(0xFFC5D0E3),
-      Color(0xFF10B5A1),
-      Color(0xFFE8AA42),
-      Color(0xFF7192E8),
-    ];
-    final measurements = report?.hasMeasuredExpressions == true
-        ? report!.expressionPercentages.entries.toList()
-        : const <MapEntry<String, double>>[];
-    return _section(
-      'Facial expressions',
-      badge: measurements.isEmpty ? _badge('DISABLED', neutral: true) : null,
-      children: [
-        if (measurements.isEmpty)
-          _evidenceNotice(
-            Icons.sentiment_neutral_outlined,
-            null,
-            'Facial expression analysis disabled',
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.all(15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    height: 13,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => ColoredBox(
-                        color: context.themeSurface(const Color(0xFFE3EAF4)),
-                        child: Row(
-                          children: [
-                            for (final (index, entry) in measurements.indexed)
-                              Container(
-                                width:
-                                    constraints.maxWidth * entry.value / 100.01,
-                                color: colors[index % colors.length],
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 6,
-                  children: [
-                    for (final (index, entry) in measurements.indexed)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.square_rounded,
-                            size: 11,
-                            color: colors[index % colors.length],
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${entry.key} ${entry.value.toStringAsFixed(0)}%',
-                            style: AppType.numeric.style(
-                              context,
-                              color: context.themeForeground(_muted),
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
   List<_EvidenceAnswer> _evidenceAnswers() {
     final review = widget.review;
     final evaluation = review.latestEvaluation;
@@ -1165,6 +1076,10 @@ class _RecruiterInterviewDashboardState
         value == null ? 'Unknown' : value.toUtc().toIso8601String();
     final samples = diagnostics.signalSamples;
     return ExpansionTile(
+      // Separate expansion state from the review ListView's scroll offset.
+      key: PageStorageKey(
+        'camera-evidence-coverage-${widget.review.interview?.id}',
+      ),
       title: const Text('Camera evidence coverage'),
       subtitle: Text(
         '${diagnostics.gapCount} coverage ${diagnostics.gapCount == 1 ? 'gap' : 'gaps'} · '
@@ -1216,45 +1131,6 @@ class _RecruiterInterviewDashboardState
   static String _reasonCounts(Map<String, int> reasons) => reasons.entries
       .map((entry) => '${entry.key.replaceAll('_', ' ')} (${entry.value})')
       .join(' · ');
-
-  Widget _evidenceNotice(
-    IconData icon,
-    String? title,
-    String detail, {
-    bool success = false,
-  }) => _row(
-    Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: context.themeSurface(
-              success ? const Color(0xFFE0F3ED) : const Color(0xFFEDF1F7),
-            ),
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: context.themeForeground(success ? _green : _muted),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (title != null) Text(title, style: AppType.h4.style(context)),
-              Text(
-                detail,
-                style: TextStyle(color: context.themeForeground(_muted)),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
 
   String _behaviorMessage() {
     if (_behaviorLoading) return 'Loading behavioral report…';

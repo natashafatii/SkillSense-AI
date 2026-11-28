@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import '../services/api_client.dart';
 import '../services/session_scope.dart';
+import '../services/replay/replay_playback_controller.dart';
 
 class InterviewReplayPanel extends StatefulWidget {
   const InterviewReplayPanel({super.key, required this.interviewId});
@@ -28,7 +29,7 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
   bool _busy = false, _errorRetried = false;
   num _position = 0;
   bool _resume = false, _restoring = false;
-  List<Map<String, dynamic>> _gaps = const [];
+  ReplayAccess? _access;
 
   bool get _current => mounted && _account == SessionScope.generation;
 
@@ -68,24 +69,13 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
         cancelToken: _cancel,
       );
       if (!_current) return;
-      final data = response.data!;
-      final state = data['state'] as String;
-      final rawUrl = data['url'] as String?;
-      final uri = rawUrl == null ? null : Uri.tryParse(rawUrl);
-      final source =
-          uri != null &&
-              uri.scheme == 'https' &&
-              uri.host.isNotEmpty &&
-              uri.userInfo.isEmpty &&
-              !uri.hasFragment
-          ? rawUrl
-          : null;
-      final ttl = data['expires_in'] as int?;
-      final gaps = data['gaps'] as List? ?? const [];
+      final access = ReplayAccess.parse(response.data!);
+      final source = access.uri?.toString();
+      final ttl = access.ttl;
       setState(() {
-        _state = state;
-        _gaps = gaps.whereType<Map<String, dynamic>>().toList();
-        _reason = data['reason'] as String?;
+        _state = access.state;
+        _access = access;
+        _reason = access.reason;
         if (source != null && ttl != null && ttl > 0) {
           _source = source;
         } else {
@@ -104,7 +94,7 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
           );
         }
       } else {
-        if (state == 'processing' || state == 'recording') {
+        if (access.state == 'processing' || access.state == 'recording') {
           _refresh = Timer(const Duration(seconds: 15), _load);
         }
       }
@@ -121,7 +111,8 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
         setState(() {
           _state = 'connection_error';
           final data = error.response?.data;
-          _reason = data is Map ? data['reason'] as String? : null;
+          final reason = data is Map ? data['reason'] : null;
+          _reason = reason is String ? reason : null;
         });
       }
     } catch (_) {
@@ -220,6 +211,9 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
   @override
   Widget build(BuildContext context) {
     final playable = _source != null;
+    final access = _access;
+    final gaps = access?.gaps ?? const [];
+    final firstCamera = access?.firstCameraPosition;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -241,9 +235,27 @@ class _InterviewReplayPanelState extends State<InterviewReplayPanel> {
               ),
             if (_state == 'partial') ...[
               const Text('Partial replay. Some camera footage is missing.'),
-              if (_gaps.isNotEmpty)
+              if (gaps.isNotEmpty)
                 Text(
-                  'Camera gaps ${_gaps.map((gap) => '${_time(gap['start'] as num)}–${_time(gap['end'] as num)}').join(', ')}',
+                  'Camera gaps ${gaps.map((gap) => '${_time(gap.start)}–${_time(gap.end)}').join(', ')}',
+                ),
+              if (playable && firstCamera != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () {
+                      final video = _video;
+                      if (!_current || video == null) return;
+                      final seconds = firstCamera.inMilliseconds / 1000;
+                      _position = seconds;
+                      if (video.readyState > 0 && seconds < video.duration) {
+                        video.currentTime = seconds;
+                      }
+                    },
+                    child: Text(
+                      'Jump to camera footage at ${_time(firstCamera.inMilliseconds / 1000)}',
+                    ),
+                  ),
                 ),
             ],
             if (_state == 'connection_error') ...[

@@ -158,6 +158,10 @@ abstract class CameraAdapter extends ChangeNotifier {
 
   /// Cancel/release only local microphone testing; the voice SDK owns its audio.
   void stopMicrophone() {}
+  Future<void> releaseMicrophone() async {
+    stopMicrophone();
+  }
+
   bool get supported;
   bool get cameraReady;
   MediaFailure? get interruption;

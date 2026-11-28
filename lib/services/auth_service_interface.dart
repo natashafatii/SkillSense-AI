@@ -14,6 +14,10 @@ abstract interface class GoogleSignInService {
   Future<void> startGoogleSignIn({String? role});
 }
 
+abstract interface class NativeOAuthCallbackService {
+  Future<bool> acceptGoogleCallback(Uri uri);
+}
+
 /// Browser OAuth is separate from the native SDK's session contract.
 abstract interface class GoogleOAuthService {
   bool get isGoogleCallback;
@@ -144,4 +148,8 @@ abstract class AuthServiceInterface {
 
   /// Broadcasts `true` / `false` whenever the signed-in state changes.
   Stream<bool> get authStateChanges;
+}
+
+abstract interface class NativeOAuthRecoveryService {
+  Future<bool> recoverGoogleCallback();
 }

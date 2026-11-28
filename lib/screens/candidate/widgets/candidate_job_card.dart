@@ -15,13 +15,13 @@ class CandidateJobCard extends StatefulWidget {
   final VoidCallback onApply;
 
   const CandidateJobCard({
-    Key? key,
+    super.key,
     required this.job,
     required this.isMobile,
     required this.isHot,
     required this.hasUploadedResume,
     required this.onApply,
-  }) : super(key: key);
+  });
 
   @override
   State<CandidateJobCard> createState() => _CandidateJobCardState();
@@ -84,19 +84,6 @@ class _CandidateJobCardState extends State<CandidateJobCard>
     if (score >= 70) return const Color(0xFF14B8A6);
     if (score >= 55) return const Color(0xFFF59E0B);
     return const Color(0xFFEF4444);
-  }
-
-  // Generate a mock salary based on experience to match design
-  String _getSalaryStr() {
-    switch (widget.job.experienceLevel) {
-      case ExperienceLevel.senior:
-        return 'PKR 250–350k';
-      case ExperienceLevel.entry:
-        return 'PKR 120–180k';
-      case ExperienceLevel.mid:
-      default:
-        return 'PKR 180–260k';
-    }
   }
 
   @override
@@ -209,56 +196,65 @@ class _CandidateJobCardState extends State<CandidateJobCard>
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       // Match Ring
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          if (score != null && isHot && !_isHovered)
-                            AnimatedBuilder(
-                              animation: _pulseAnimation,
-                              builder: (context, child) {
-                                return Transform.scale(
-                                  scale: _pulseAnimation.value,
-                                  child: Container(
-                                    width: 52,
-                                    height: 52,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: ringColor.withValues(alpha: 0.15),
+                      Tooltip(
+                        message: score != null
+                            ? 'Your resume match score: ${score.round()} out of 100.'
+                            : !widget.hasUploadedResume
+                            ? 'Upload a resume to see your match score.'
+                            : 'Match score available after application screening.',
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            if (score != null && isHot && !_isHovered)
+                              AnimatedBuilder(
+                                animation: _pulseAnimation,
+                                builder: (context, child) {
+                                  return Transform.scale(
+                                    scale: _pulseAnimation.value,
+                                    child: Container(
+                                      width: 52,
+                                      height: 52,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: ringColor.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
-                          SizedBox(
-                            width: 52,
-                            height: 52,
-                            child: AnimatedBuilder(
-                              animation: _ringAnimation,
-                              builder: (context, child) {
-                                return CustomPaint(
-                                  painter: _RingPainter(
-                                    progress:
-                                        ((score ?? 0) / 100) *
-                                        _ringAnimation.value,
-                                    ringColor: ringColor,
-                                    trackColor: const Color(
-                                      0xFF26334D,
-                                    ).withValues(alpha: 0.08),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          Text(
-                            score == null ? '—' : '${score.round()}',
-                            style: AppType.bodySm.style(
-                              context,
-                              color: context.themeForeground(
-                                TypographyColors.primary,
+                                  );
+                                },
+                              ),
+                            SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: AnimatedBuilder(
+                                animation: _ringAnimation,
+                                builder: (context, child) {
+                                  return CustomPaint(
+                                    painter: _RingPainter(
+                                      progress:
+                                          ((score ?? 0) / 100) *
+                                          _ringAnimation.value,
+                                      ringColor: ringColor,
+                                      trackColor: const Color(
+                                        0xFF26334D,
+                                      ).withValues(alpha: 0.08),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
-                          ),
-                        ],
+                            Text(
+                              score == null ? '—' : '${score.round()}',
+                              style: AppType.bodySm.style(
+                                context,
+                                color: context.themeForeground(
+                                  TypographyColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 14),
 

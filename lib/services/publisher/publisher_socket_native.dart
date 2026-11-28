@@ -13,24 +13,8 @@ PublisherSocketConnector createPublisherSocketConnector() => Platform.isAndroid
     : UnsupportedPublisherSocketConnector();
 
 class AndroidPublisherSocketConnector implements PublisherSocketConnector {
-  Uri? get _origin {
-    final uri = Uri.tryParse(androidInterviewOrigin);
-    return uri != null &&
-            (uri.scheme == 'https' ||
-                (kDebugMode &&
-                    uri.scheme == 'http' &&
-                    const ['localhost', '127.0.0.1'].contains(uri.host))) &&
-            uri.host.isNotEmpty &&
-            uri.userInfo.isEmpty &&
-            uri.path.isEmpty &&
-            !uri.hasQuery &&
-            !uri.hasFragment
-        ? uri
-        : null;
-  }
-
   @override
-  bool get supported => _origin != null;
+  bool get supported => true;
   @override
   PublisherSocket connect(
     Uri uri, {
@@ -39,13 +23,13 @@ class AndroidPublisherSocketConnector implements PublisherSocketConnector {
   }) {
     if (!supported || uri.scheme != 'wss' || uri.userInfo.isNotEmpty) {
       throw const FormatException(
-        'Android interview origin and secure socket configuration are required.',
+        'Secure Android socket configuration is required.',
       );
     }
     return _AndroidSocket(
       WebSocket.connect(
         uri.toString(),
-        headers: {'Origin': _origin.toString()},
+        headers: {'X-SkillSense-Transport': 'android'},
       ),
       onMessage,
       onDisconnect,

@@ -18,9 +18,6 @@ enum _ReportIcon {
   chevron('<path d="m6 9 6 6 6-6"/>'),
   search('<circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/>'),
   arrow('<path d="M6 18 18 6M8 6h10v10"/>'),
-  bell(
-    '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
-  ),
   refresh('<path d="M20 7v5h-5M20 12a8 8 0 1 0-2.3 5.7"/>');
 
   const _ReportIcon(this.markup);
