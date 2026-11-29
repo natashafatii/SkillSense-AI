@@ -12,6 +12,8 @@ import 'package:skillsense_ai/screens/candidate/candidate_feedback_report_screen
 import 'package:skillsense_ai/services/feedback_service.dart';
 import 'package:skillsense_ai/services/profile_service.dart';
 import 'package:skillsense_ai/services/session_scope.dart';
+import 'package:skillsense_ai/widgets/applicant_avatar_image.dart';
+import 'package:skillsense_ai/widgets/candidate_avatar_image.dart';
 import 'package:skillsense_ai/widgets/candidate_side_nav.dart';
 
 Map<String, dynamic> report() => {
@@ -63,6 +65,47 @@ void main() {
       portfolioUrl: '',
       headline: '',
     );
+  });
+
+  testWidgets('candidate avatars request the displayed size in device pixels', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const url = 'https://img.clerk.com/example?width=32&height=32&v=1';
+    final profile = ProfileService.currentProfileNotifier.value!
+        .withProfileImageUrl(url);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            SizedBox.square(
+              dimension: 80,
+              child: CandidateAvatarImage(
+                profile: profile,
+                initialsStyle: const TextStyle(),
+              ),
+            ),
+            const SizedBox.square(
+              dimension: 36,
+              child: ApplicantAvatarImage(
+                imageUrl: url,
+                initials: 'C',
+                initialsStyle: TextStyle(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final urls = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => Uri.parse((image.image as NetworkImage).url));
+    expect(urls.map((url) => url.queryParameters['width']), ['240', '108']);
+    expect(urls.map((url) => url.queryParameters['height']), ['240', '108']);
+    expect(urls.map((url) => url.queryParameters['v']), ['1', '1']);
   });
 
   test(

@@ -121,8 +121,8 @@ class ProfileService {
   static final ValueNotifier<CandidateProfile?> currentProfileNotifier =
       ValueNotifier(null);
 
-  static String? resolveCandidateProfileImageUrl(String? url) =>
-      resolveRecruiterProfileImageUrl(url);
+  static String? resolveCandidateProfileImageUrl(String? url, {int? pixels}) =>
+      resolveRecruiterProfileImageUrl(url, pixels: pixels);
 
   static void setCandidateProfileImageUrl(String? url) {
     final profile = currentProfileNotifier.value;

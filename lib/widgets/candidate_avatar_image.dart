@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/candidate_profile.dart';
 import '../services/auth_service.dart';
-import '../services/profile_service.dart';
+import 'applicant_avatar_image.dart';
 
 /// The image layer shared by the candidate profile header and sidebar avatar.
 /// Its parent owns the existing circle size, border, background, and typography.
@@ -29,22 +29,10 @@ class CandidateAvatarImage extends StatelessWidget {
             : cachedInitials != '?'
             ? cachedInitials
             : profile?.user.initials ?? '?';
-        Widget fallback() =>
-            Center(child: Text(initials, style: initialsStyle));
-        final url = ProfileService.resolveCandidateProfileImageUrl(
-          profile?.user.profileImageUrl,
-        );
-        if (url == null) return fallback();
-        return ClipOval(
-          child: Image.network(
-            url,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : fallback(),
-            errorBuilder: (context, error, stackTrace) => fallback(),
-          ),
+        return ApplicantAvatarImage(
+          imageUrl: profile?.user.profileImageUrl,
+          initials: initials,
+          initialsStyle: initialsStyle,
         );
       },
     );

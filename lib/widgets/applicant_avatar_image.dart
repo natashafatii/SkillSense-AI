@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/profile_service.dart';
 
-/// Displays the applicant's photo inside the existing avatar container.
+/// Displays a candidate photo inside the existing avatar container.
 class ApplicantAvatarImage extends StatelessWidget {
   final String? imageUrl;
   final String initials;
@@ -18,16 +18,30 @@ class ApplicantAvatarImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget fallback() => Center(child: Text(initials, style: initialsStyle));
-    final url = ProfileService.resolveCandidateProfileImageUrl(imageUrl);
-    if (url == null) return fallback();
-    return ClipOval(
-      child: Image.network(
-        url,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (context, error, stackTrace) => fallback(),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final diameter = constraints.biggest.shortestSide;
+        final pixels = diameter.isFinite && diameter > 0
+            ? (diameter * MediaQuery.devicePixelRatioOf(context)).ceil()
+            : null;
+        final url = ProfileService.resolveCandidateProfileImageUrl(
+          imageUrl,
+          pixels: pixels,
+        );
+        if (url == null) return fallback();
+        return ClipOval(
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            filterQuality: FilterQuality.medium,
+            loadingBuilder: (context, child, progress) =>
+                progress == null ? child : fallback(),
+            errorBuilder: (context, error, stackTrace) => fallback(),
+          ),
+        );
+      },
     );
   }
 }
