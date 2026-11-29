@@ -60,7 +60,7 @@ class AppConstants {
       'Every score is explained in plain English.\nWhat helped you and what to improve.';
   static const String candidateTitle5 = 'Your data\nstays yours';
   static const String candidateSub5 =
-      'Your data is processed on our own servers.\nNever sent to third-party AI services.';
+      'SkillSense uses AI service providers to process applications and run voice interviews.';
   static const String candidateCreateAccount = 'Create my account';
   static const String candidateNextButton = 'Next';
 
@@ -212,9 +212,9 @@ class AppConstants {
 
   static const String candidateWebTitle5 = 'Your data, on a leash.';
   static const String candidateWebBody5 =
-      'Interview video is analysed live and never stored. Scores move only with your permission. Deleting your account deletes your data.';
+      'Interview video is analysed live. When replay is enabled, you will be asked to acknowledge recording before your recruiter can review it. Recordings expire according to the configured retention period.';
   static const String candidateWebPoint5a =
-      'Video analysed in the moment, never stored';
+      'Replay recording requires your acknowledgement';
   static const String candidateWebPoint5b =
       'Scores shared only with your say-so';
   static const String candidateWebPoint5c =
