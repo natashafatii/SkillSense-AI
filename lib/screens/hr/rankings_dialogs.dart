@@ -34,7 +34,13 @@ extension _RankingsDialogs on _RankingsScreenState {
                       color: _tint,
                       shape: BoxShape.circle,
                     ),
-                    child: _label(initials, color: _blue, type: AppType.h4),
+                    child: ApplicantAvatarImage(
+                      imageUrl:
+                          review?.application.candidateProfileImageUrl ??
+                          _details[row.applicationId]?.candidateProfileImageUrl,
+                      initials: initials,
+                      initialsStyle: _text(AppType.h4, color: _blue),
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

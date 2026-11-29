@@ -16,6 +16,7 @@ import '../../services/downloads/save_bytes_stub.dart'
 import '../../services/job_service.dart';
 import '../../services/recruitment_workflow_service.dart';
 import '../../services/session_scope.dart';
+import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import '../../services/app_theme_controller.dart';

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/resume_detail.dart';
 import '../models/screening_assessment.dart';
 import '../services/resume_download.dart';
+import '../widgets/applicant_avatar_image.dart';
 import '../widgets/screening_visuals.dart';
 import 'package:dio/dio.dart';
 import '../models/api_contract.dart';

@@ -76,7 +76,14 @@ class ProfileService {
         nested['last_name'] != null;
   }
 
-  static String? resolveRecruiterProfileImageUrl(String? url, {int? pixels}) {
+  static String? resolveRecruiterProfileImageUrl(String? url, {int? pixels}) =>
+      _resolveProfileImageUrl(url, pixels: pixels, clerkFit: 'crop');
+
+  static String? _resolveProfileImageUrl(
+    String? url, {
+    required int? pixels,
+    required String clerkFit,
+  }) {
     if (url == null || url.trim().isEmpty) return null;
     final parsed = Uri.tryParse(url.trim());
     if (parsed == null) return null;
@@ -88,7 +95,7 @@ class ProfileService {
                 ...parsed.queryParameters,
                 'width': '$pixels',
                 'height': '$pixels',
-                'fit': 'crop',
+                'fit': clerkFit,
                 'quality': '95',
               },
             )
@@ -122,7 +129,7 @@ class ProfileService {
       ValueNotifier(null);
 
   static String? resolveCandidateProfileImageUrl(String? url, {int? pixels}) =>
-      resolveRecruiterProfileImageUrl(url, pixels: pixels);
+      _resolveProfileImageUrl(url, pixels: pixels, clerkFit: 'scale-down');
 
   static void setCandidateProfileImageUrl(String? url) {
     final profile = currentProfileNotifier.value;

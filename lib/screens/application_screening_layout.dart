@@ -283,7 +283,15 @@ class _ScreeningWorkspaceState extends State<_ScreeningWorkspace> {
             color: ScreeningStyle.fill(context, ScreeningStyle.tint),
             borderRadius: BorderRadius.circular(13),
           ),
-          child: _copy(context, initials, color: _blue, type: AppType.bodySm),
+          child: ApplicantAvatarImage(
+            imageUrl: app.candidateProfileImageUrl,
+            initials: initials,
+            initialsStyle: ScreeningStyle.text(
+              context,
+              AppType.bodySm,
+              color: _blue,
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(

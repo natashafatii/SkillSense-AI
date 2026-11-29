@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../services/profile_service.dart';
@@ -21,21 +23,21 @@ class ApplicantAvatarImage extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final diameter = constraints.biggest.shortestSide;
-        final pixels = diameter.isFinite && diameter > 0
+        final displayPixels = diameter.isFinite && diameter > 0
             ? (diameter * MediaQuery.devicePixelRatioOf(context)).ceil()
-            : null;
+            : 0;
         final url = ProfileService.resolveCandidateProfileImageUrl(
           imageUrl,
-          pixels: pixels,
+          pixels: math.max(192, displayPixels),
         );
         if (url == null) return fallback();
         return ClipOval(
           child: Image.network(
             url,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             width: double.infinity,
             height: double.infinity,
-            filterQuality: FilterQuality.medium,
+            filterQuality: FilterQuality.high,
             loadingBuilder: (context, child, progress) =>
                 progress == null ? child : fallback(),
             errorBuilder: (context, error, stackTrace) => fallback(),

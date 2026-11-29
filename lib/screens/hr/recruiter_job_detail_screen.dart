@@ -1,6 +1,7 @@
 import 'package:skillsense_ai/theme/app_typography.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/recruiter_button_style.dart';
+import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/mobile_edge_shadow_wrapper.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
 import 'package:dio/dio.dart';
@@ -731,9 +732,15 @@ class _RecruiterJobDetailScreenState extends State<RecruiterJobDetailScreen> {
                     backgroundColor: context.themeSurface(
                       const Color(0xFFEAF0FF),
                     ),
-                    child: Text(
-                      _initials(app.candidateName ?? app.candidateEmail),
-                      style: AppType.caption.style(context, color: _blue),
+                    child: ApplicantAvatarImage(
+                      imageUrl: app.candidateProfileImageUrl,
+                      initials: _initials(
+                        app.candidateName ?? app.candidateEmail,
+                      ),
+                      initialsStyle: AppType.caption.style(
+                        context,
+                        color: _blue,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 9),
@@ -1022,9 +1029,9 @@ class _RecruiterJobDetailScreenState extends State<RecruiterJobDetailScreen> {
                     if (Navigator.of(context).canPop()) {
                       Navigator.of(context).pop();
                     } else {
-                      Navigator.of(context).pushNamed(
-                        '/recruiter/job-listings',
-                      );
+                      Navigator.of(
+                        context,
+                      ).pushNamed('/recruiter/job-listings');
                     }
                   }
                 : null,
