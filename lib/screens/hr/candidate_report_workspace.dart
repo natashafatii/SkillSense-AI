@@ -206,7 +206,12 @@ class _ReportWorkspace extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _ReportAvatar(palette: palette, size: 43, label: initials),
+              _ReportAvatar(
+                palette: palette,
+                size: 43,
+                imageUrl: app.candidateProfileImageUrl,
+                label: initials,
+              ),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(

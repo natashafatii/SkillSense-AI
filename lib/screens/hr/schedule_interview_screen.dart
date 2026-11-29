@@ -12,6 +12,7 @@ import '../../services/auth_service.dart';
 import '../../services/interview_service.dart';
 import '../../services/job_service.dart';
 import '../../services/session_scope.dart';
+import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/question_preparation_panel.dart';
 import '../../widgets/recruiter_button_style.dart';
 import '../../widgets/recruiter_mobile_nav.dart';

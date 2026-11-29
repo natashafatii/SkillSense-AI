@@ -8,6 +8,7 @@ import '../../models/interview.dart';
 import '../../models/recruitment_evidence.dart';
 import '../../services/recruitment_review_controller.dart';
 import '../../services/recruitment_workflow_service.dart';
+import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/recruiter_scaffold.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import '../../widgets/feedback_review_panel.dart';
@@ -1464,9 +1465,10 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
               color: ScreeningStyle.tint,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Text(
-              initials,
-              style: ScreeningStyle.text(
+            child: ApplicantAvatarImage(
+              imageUrl: app.candidateProfileImageUrl,
+              initials: initials,
+              initialsStyle: ScreeningStyle.text(
                 context,
                 AppType.bodySm,
                 color: ScreeningStyle.blue,
@@ -1477,9 +1479,13 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
           CircleAvatar(
             radius: 20,
             backgroundColor: const Color(0xFFE4F5F0),
-            child: Text(
-              initials,
-              style: AppType.body.style(context, color: Color(0xFF067A63)),
+            child: ApplicantAvatarImage(
+              imageUrl: app.candidateProfileImageUrl,
+              initials: initials,
+              initialsStyle: AppType.body.style(
+                context,
+                color: const Color(0xFF067A63),
+              ),
             ),
           ),
         const SizedBox(width: 12),

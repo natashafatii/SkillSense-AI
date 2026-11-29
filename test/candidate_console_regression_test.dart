@@ -67,12 +67,12 @@ void main() {
     );
   });
 
-  testWidgets('candidate avatars request the displayed size in device pixels', (
+  testWidgets('candidate avatars keep the photo framing at high density', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetDevicePixelRatio);
-    const url = 'https://img.clerk.com/example?width=32&height=32&v=1';
+    const url = 'https://img.clerk.com/example?width=32&height=32&fit=crop&v=1';
     final profile = ProfileService.currentProfileNotifier.value!
         .withProfileImageUrl(url);
 
@@ -100,11 +100,17 @@ void main() {
       ),
     );
 
-    final urls = tester
-        .widgetList<Image>(find.byType(Image))
-        .map((image) => Uri.parse((image.image as NetworkImage).url));
-    expect(urls.map((url) => url.queryParameters['width']), ['240', '108']);
-    expect(urls.map((url) => url.queryParameters['height']), ['240', '108']);
+    final images = tester.widgetList<Image>(find.byType(Image));
+    expect(images.map((image) => image.fit), [BoxFit.contain, BoxFit.contain]);
+    final urls = images.map(
+      (image) => Uri.parse((image.image as NetworkImage).url),
+    );
+    expect(urls.map((url) => url.queryParameters['width']), ['240', '192']);
+    expect(urls.map((url) => url.queryParameters['height']), ['240', '192']);
+    expect(urls.map((url) => url.queryParameters['fit']), [
+      'scale-down',
+      'scale-down',
+    ]);
     expect(urls.map((url) => url.queryParameters['v']), ['1', '1']);
   });
 

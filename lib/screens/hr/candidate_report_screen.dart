@@ -20,6 +20,7 @@ import '../../services/recruitment_workflow_service.dart';
 import '../../services/resume_download.dart';
 import '../../services/resume_service.dart';
 import '../../services/session_scope.dart';
+import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/question_preparation_panel.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
 import '../../widgets/recruiter_top_bar.dart';

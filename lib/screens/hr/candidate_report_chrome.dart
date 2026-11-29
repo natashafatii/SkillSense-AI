@@ -51,10 +51,16 @@ String _initials(String value) => value
     .join();
 
 class _ReportAvatar extends StatelessWidget {
-  const _ReportAvatar({required this.palette, required this.size, this.label});
+  const _ReportAvatar({
+    required this.palette,
+    required this.size,
+    required this.imageUrl,
+    this.label,
+  });
 
   final _ReportPalette palette;
   final double size;
+  final String? imageUrl;
   final String? label;
 
   @override
@@ -66,7 +72,13 @@ class _ReportAvatar extends StatelessWidget {
       color: palette.soft,
       borderRadius: BorderRadius.circular(size == 43 ? 12 : 9),
     ),
-    child: label?.isNotEmpty == true
+    child: imageUrl?.trim().isNotEmpty == true
+        ? ApplicantAvatarImage(
+            imageUrl: imageUrl,
+            initials: label ?? '',
+            initialsStyle: AppType.h3.style(context, color: palette.accent),
+          )
+        : label?.isNotEmpty == true
         ? Padding(
             padding: const EdgeInsets.all(6),
             child: FittedBox(

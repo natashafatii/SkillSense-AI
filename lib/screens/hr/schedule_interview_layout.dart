@@ -746,9 +746,10 @@ extension _ScheduleInterviewLayout on _ScheduleInterviewScreenState {
                                 : const Color(0xFFEEEAFB),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(
-                            initials,
-                            style: _type(
+                          child: ApplicantAvatarImage(
+                            imageUrl: app?.candidateProfileImageUrl,
+                            initials: initials,
+                            initialsStyle: _type(
                               AppType.caption,
                               color: _dark
                                   ? _colors.onTertiaryContainer
