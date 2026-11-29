@@ -78,10 +78,16 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         }
       } else {
         final jobs = await JobService.listAllJobs();
-        final rows = await Future.wait([
-          for (final j in jobs) ApplicationService.listAllForJob(j.id),
-        ]);
-        final applications = rows.expand((r) => r).toList();
+        final applications = <Application>[];
+        for (var start = 0; start < jobs.length; start += 6) {
+          final page = await Future.wait(
+            jobs
+                .skip(start)
+                .take(6)
+                .map((job) => ApplicationService.listAllForJob(job.id)),
+          );
+          applications.addAll(page.expand((rows) => rows));
+        }
         // The list endpoint omits decisions; hydrate decided records from detail.
         final decided = [
           for (var i = 0; i < applications.length; i++)

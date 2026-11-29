@@ -33,6 +33,10 @@ val releaseSigningReady = listOf(releaseStore, releaseStorePassword, releaseAlia
 // Debug and Web workflows remain usable without release secrets.
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.project == project && it.name.contains("Release", ignoreCase = true) }) {
+        check(dartDefines["SKILLSENSE_STAGING"] == "true" ||
+            dartDefines["CLERK_PUBLISHABLE_KEY"].orEmpty().startsWith("pk_live_")) {
+            "Supply a live CLERK_PUBLISHABLE_KEY or explicitly select SKILLSENSE_STAGING."
+        }
         check(releaseSigningReady && rootProject.file(releaseStore!!).isFile) {
             "Release signing is required. Configure SKILLSENSE_ANDROID_* or ignored android/key.properties."
         }

@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'session_scope.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 
 /// Apply this before retaining a response beyond its visible view state.
 bool responseAllowsStorage(Response response) =>
@@ -86,6 +86,7 @@ class ApiClient {
           : configured;
     }
     if (kIsWeb) {
+      if (kReleaseMode) return Uri.base.resolve('/api').toString();
       return 'http://127.0.0.1:8000/api';
     } else if (Platform.isAndroid) {
       return 'http://10.0.2.2:8000/api';
