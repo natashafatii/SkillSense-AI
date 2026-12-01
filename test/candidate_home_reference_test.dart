@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,9 +8,14 @@ import 'package:skillsense_ai/models/interview.dart';
 import 'package:skillsense_ai/models/job.dart';
 import 'package:skillsense_ai/models/user.dart';
 import 'package:skillsense_ai/screens/candidate/candidate_home_screen.dart';
+import 'package:skillsense_ai/screens/candidate/candidate_profile_settings_screen.dart';
+import 'package:skillsense_ai/services/api_client.dart';
 import 'package:skillsense_ai/services/media/interview_media_route_observer.dart';
+import 'package:skillsense_ai/services/profile_service.dart';
 import 'package:skillsense_ai/widgets/candidate_mobile_nav.dart';
 import 'package:skillsense_ai/widgets/candidate_side_nav.dart';
+
+import 'fixtures/app_fonts.dart';
 
 CandidateProfile profile(int completion) => CandidateProfile(
   user: UserSummary(
@@ -40,19 +46,98 @@ Job job(String id, String title, double? score) => Job.fromJson({
   'updated_at': '2026-10-01T00:00:00Z',
 });
 
-Application application() => Application(
-  id: 'application',
+Application application({
+  ApplicationStatus status = ApplicationStatus.scheduled,
+}) => Application(
+  id: status == ApplicationStatus.scheduled ? 'application' : 'interviewed',
   candidate: 'candidate',
   candidateEmail: 'case@example.test',
   job: 'job',
   jobTitle: 'Scheduled role',
   jobCompany: 'Scheduled employer',
-  status: ApplicationStatus.scheduled,
+  status: status,
   createdAt: DateTime.utc(2026),
 );
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('Home and Profile use the same saved completion after an edit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1450, 950);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    ApiClient.reset();
+    ApiClient.setTokenSupplier(() async => 'profile-test-token');
+    ProfileService.clearCache();
+    addTearDown(ApiClient.reset);
+    addTearDown(() => ApiClient.setTokenSupplier(() async => null));
+    addTearDown(ProfileService.clearCache);
+    final client = await ApiClient.getInstance();
+    var savedCompletion = 44;
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          if (request.path != '/candidates/profile/') {
+            handler.resolve(Response(requestOptions: request, data: []));
+            return;
+          }
+          if (request.method == 'PATCH') savedCompletion = 56;
+          handler.resolve(
+            Response(
+              requestOptions: request,
+              data: {
+                'user': profile(44).user.toJson(),
+                'phone': '+923001234567',
+                'location': savedCompletion == 56 ? 'Lahore' : '',
+                'completion_percentage': savedCompletion,
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: CandidateHomeScreen(
+          loadUser: () async {},
+          loadApplications: () async => [],
+          loadJobs: () async => [],
+          loadInterviews: () async => [],
+          loadResumes: () async => [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('44%'), findsOneWidget);
+
+    navigator.currentState!.push<void>(
+      MaterialPageRoute(builder: (_) => const CandidateProfileSettingsScreen()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('44%'), findsNWidgets(2));
+    expect(find.text('43%'), findsNothing);
+
+    await tester.runAsync(
+      () => ProfileService.updateCandidateProfile({'location': 'Lahore'}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('56%'), findsNWidgets(2));
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      .56,
+    );
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('56%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final (label, width, completion, hasHistory) in [
     ('new candidate', 320.0, 33, false),
@@ -67,6 +152,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final scheduled = label == 'scheduled interview';
+      if (scheduled) await tester.runAsync(loadAppTestFonts);
       final failed = label == 'failed interview request';
       final jobs = [
         job('explore', 'Unscored role', null),
@@ -77,7 +163,10 @@ void main() {
       final home = CandidateHomeScreen(
         loadUser: () async {},
         loadProfile: () async => profile(completion),
-        loadApplications: () async => hasHistory ? [application()] : [],
+        loadApplications: () async => [
+          if (hasHistory) application(),
+          if (scheduled) application(status: ApplicationStatus.interviewed),
+        ],
         loadResumes: () async => hasHistory
             ? [
                 {'id': 'resume'},
@@ -106,6 +195,14 @@ void main() {
           theme: label == 'complete profile'
               ? ThemeData.dark()
               : ThemeData.light(),
+          builder: scheduled
+              ? (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: const TextScaler.linear(1.25)),
+                  child: child!,
+                )
+              : null,
           home: home,
           onGenerateRoute: (settings) {
             routeArguments = settings.arguments;
@@ -142,6 +239,12 @@ void main() {
         expect(find.text('MATCHED'), findsNothing);
       }
       if (scheduled) {
+        final scheduledStatus = tester.getRect(
+          find.text('Interview scheduled'),
+        );
+        final interviewedStatus = tester.getRect(find.text('Interviewed'));
+        expect(scheduledStatus.height, closeTo(interviewedStatus.height, .5));
+        expect(scheduledStatus.right, closeTo(interviewedStatus.right, .5));
         expect(
           find.byKey(const Key('candidate-home-interview-countdown')),
           findsOneWidget,

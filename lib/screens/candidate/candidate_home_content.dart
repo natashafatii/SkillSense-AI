@@ -112,15 +112,9 @@ class _HomeDashboard extends StatelessWidget {
     ];
   }
 
-  int? get _profileCompletion {
-    if (profileError != null || profile == null) return null;
-    // Use the serializer's completion contract, as profile settings does.
-    // The checklist is guidance, not a second completion algorithm.
-    return profile!.completionPercentage;
-  }
+  int? get _profileCompletion => profile?.completionPercentage;
 
-  bool get _profileComplete =>
-      profileError == null && _profileCompletion == 100;
+  bool get _profileComplete => _profileCompletion == 100;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -729,6 +723,7 @@ class _HomeDashboard extends StatelessWidget {
     required bool divider,
     required double minHeight,
   }) {
+    const statusWidth = 184.0;
     final (label, ink, fill) = switch (app.status) {
       ApplicationStatus.interviewed => (
         'Interviewed',
@@ -783,7 +778,7 @@ class _HomeDashboard extends StatelessWidget {
         ),
     ], gap: 0);
     final badge = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 168),
+      constraints: const BoxConstraints(maxWidth: statusWidth),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -831,7 +826,7 @@ class _HomeDashboard extends StatelessWidget {
                     const SizedBox(width: 10),
                     if (inline)
                       SizedBox(
-                        width: 155,
+                        width: statusWidth,
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: badge,
@@ -1143,6 +1138,7 @@ class _HomeDashboard extends StatelessWidget {
     ),
     child: Text(
       text,
+      textAlign: TextAlign.center,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: colors.text(AppType.caption, color: ink),

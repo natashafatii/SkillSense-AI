@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'aurora_tokens.dart';
 import 'admin_primitives.dart';
 import 'admin_data.dart';
@@ -310,7 +311,12 @@ class _AdminPortalState extends State<AdminPortal> {
         border: Border.all(color: t.edge),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text('✦', style: TextStyle(color: t.gd, fontSize: 23)),
+      child: SvgPicture.asset(
+        'assets/images/logo.svg',
+        width: 24,
+        height: 24,
+        semanticsLabel: 'SkillSense logo',
+      ),
     );
   }
 

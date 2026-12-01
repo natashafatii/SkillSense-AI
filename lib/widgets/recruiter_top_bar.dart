@@ -391,21 +391,19 @@ class RecruiterTopBar extends StatelessWidget {
                                 color: const Color(0xFFA7F3D0),
                               ),
                             ),
-                            child: ClipOval(
-                              child: ValueListenableBuilder(
-                                valueListenable:
-                                    ProfileService.currentProfileNotifier,
-                                builder: (context, profile, _) =>
-                                    CandidateAvatarImage(
-                                      profile: profile,
-                                      initialsStyle: AppType.caption.style(
-                                        context,
-                                        color: context.themeForeground(
-                                          const Color(0xFF047857),
-                                        ),
+                            child: ValueListenableBuilder(
+                              valueListenable:
+                                  ProfileService.currentProfileNotifier,
+                              builder: (context, profile, _) =>
+                                  CandidateAvatarImage(
+                                    profile: profile,
+                                    initialsStyle: AppType.caption.style(
+                                      context,
+                                      color: context.themeForeground(
+                                        const Color(0xFF047857),
                                       ),
                                     ),
-                              ),
+                                  ),
                             ),
                           ),
                         ),

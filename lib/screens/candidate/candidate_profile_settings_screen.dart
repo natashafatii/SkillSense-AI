@@ -21,7 +21,6 @@ import '../../widgets/candidate_scaffold.dart';
 import '../../widgets/candidate_avatar_image.dart';
 import '../../widgets/recruiter_top_bar.dart';
 
-
 enum _PhotoAction { gallery, camera, remove }
 
 class _ReadinessRing extends CustomPainter {
@@ -100,7 +99,12 @@ const _details = [
 
 class _CandidateProfileSettingsScreenState
     extends State<CandidateProfileSettingsScreen> {
-  CandidateProfile? _profile;
+  CandidateProfile? _loadedProfile;
+  CandidateProfile? get _profile => !_current
+      ? null
+      : widget.loadProfile == null
+      ? ProfileService.currentProfileNotifier.value
+      : _loadedProfile;
   final Map<String, String> _values = {
     'full_name': '',
     for (final detail in _details) detail.key: '',
@@ -128,7 +132,20 @@ class _CandidateProfileSettingsScreenState
   @override
   void initState() {
     super.initState();
+    if (widget.loadProfile == null) {
+      ProfileService.currentProfileNotifier.addListener(_profileChanged);
+      _applyProfile(_profile);
+    }
     _loadProfile(forceRefresh: true);
+  }
+
+  void _profileChanged() {
+    if (!_current) return;
+    setState(() {
+      final profile = _profile;
+      _applyProfile(profile);
+      if (profile != null) _profileError = false;
+    });
   }
 
   Future<void> _loadProfile({bool forceRefresh = false}) async {
@@ -145,7 +162,7 @@ class _CandidateProfileSettingsScreenState
         setState(() => _profileError = true);
         return;
       }
-      setState(() => _applyProfile(profile));
+      if (widget.loadProfile != null) setState(() => _applyProfile(profile));
     } on ApiException catch (error) {
       if (!mounted || _session != SessionScope.generation) return;
       if (error.statusCode == 401) {
@@ -166,6 +183,7 @@ class _CandidateProfileSettingsScreenState
 
   @override
   void dispose() {
+    ProfileService.currentProfileNotifier.removeListener(_profileChanged);
     _toastTimer?.cancel();
     for (final draft in _contactDraft.values) {
       draft.dispose();
@@ -769,20 +787,20 @@ class _CandidateProfileSettingsScreenState
 
   bool get _current => mounted && _session == SessionScope.generation;
 
-  void _applyProfile(CandidateProfile profile) {
-    _profile = profile;
+  void _applyProfile(CandidateProfile? profile) {
+    if (widget.loadProfile != null) _loadedProfile = profile;
     _values.addAll({
-      'full_name': [profile.user.firstName, profile.user.lastName]
+      'full_name': [profile?.user.firstName, profile?.user.lastName]
           .where((part) => (part ?? '').trim().isNotEmpty)
           .map((part) => part!.trim())
           .join(' '),
-      'headline': profile.headline,
-      'phone': profile.phone,
-      'location': profile.location,
-      'linkedin_url': profile.linkedinUrl,
-      'github_url': profile.githubUrl,
-      'portfolio_url': profile.portfolioUrl,
-      'years_experience': profile.yearsExperience?.toString() ?? '',
+      'headline': profile?.headline ?? '',
+      'phone': profile?.phone ?? '',
+      'location': profile?.location ?? '',
+      'linkedin_url': profile?.linkedinUrl ?? '',
+      'github_url': profile?.githubUrl ?? '',
+      'portfolio_url': profile?.portfolioUrl ?? '',
+      'years_experience': profile?.yearsExperience?.toString() ?? '',
     });
   }
 
@@ -1003,8 +1021,7 @@ class _CandidateProfileSettingsScreenState
         () => _editContacts('portfolio_url'),
       ),
     ];
-    final completed = steps.where((step) => step.$2).length;
-    final progress = completed / steps.length;
+    final completion = profile?.completionPercentage;
     return CandidateScaffold(
       currentRoute: '/candidate/profile',
       body: ColoredBox(
@@ -1028,11 +1045,11 @@ class _CandidateProfileSettingsScreenState
                         wide &&
                         bounds.maxHeight >= 550 &&
                         MediaQuery.textScalerOf(context).scale(14) <= 18;
-                    final rail = _readiness(c, completed, steps, mobile);
+                    final rail = _readiness(c, completion, steps, mobile);
                     final header = Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _hero(c, progress),
+                        _hero(c, completion),
                         const SizedBox(height: 26),
                         _tabs(c),
                         const SizedBox(height: 22),
@@ -1144,7 +1161,7 @@ class _CandidateProfileSettingsScreenState
     );
   }
 
-  Widget _hero(_Colors c, double progress) {
+  Widget _hero(_Colors c, int? completion) {
     final user = _profile?.user;
     final name = [
       user?.firstName ?? AuthService.firstName,
@@ -1166,11 +1183,13 @@ class _CandidateProfileSettingsScreenState
             right: 4,
             bottom: 4,
             child: CircularProgressIndicator(
-              value: progress,
+              value: (completion ?? 0) / 100,
               color: c.accent,
               backgroundColor: c.border,
               strokeWidth: 4,
-              semanticsLabel: 'Profile readiness',
+              semanticsLabel: completion == null
+                  ? 'Profile completion unavailable'
+                  : 'Profile readiness',
             ),
           ),
           MouseRegion(
@@ -1196,9 +1215,15 @@ class _CandidateProfileSettingsScreenState
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        CandidateAvatarImage(
-                          profile: _profile,
-                          initialsStyle: _profileText(AppType.h1, Colors.white),
+                        Padding(
+                          padding: const EdgeInsets.all(11),
+                          child: CandidateAvatarImage(
+                            profile: _profile,
+                            initialsStyle: _profileText(
+                              AppType.h1,
+                              Colors.white,
+                            ),
+                          ),
                         ),
                         if (_avatarHovered)
                           const ColoredBox(
@@ -1215,21 +1240,22 @@ class _CandidateProfileSettingsScreenState
               ),
             ),
           ),
-          Positioned(
-            bottom: -4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-              decoration: BoxDecoration(
-                color: c.surface,
-                border: Border.all(color: c.border),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                '${(progress * 100).round()}%',
-                style: _profileText(AppType.caption, c.accent),
+          if (completion != null)
+            Positioned(
+              bottom: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  border: Border.all(color: c.border),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '$completion%',
+                  style: _profileText(AppType.caption, c.accent),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1751,7 +1777,7 @@ class _CandidateProfileSettingsScreenState
 
   Widget _readiness(
     _Colors c,
-    int completed,
+    int? completion,
     List<(String, bool, String, VoidCallback)> steps,
     bool mobile,
   ) => Column(
@@ -1769,36 +1795,42 @@ class _CandidateProfileSettingsScreenState
               style: _profileText(AppType.caption, c.text3),
             ),
             const SizedBox(height: 18),
-            if (_profileLoading)
+            if (_profileLoading && completion == null)
               const LinearProgressIndicator()
             else if (_profileError)
               TextButton(
                 onPressed: () => _loadProfile(forceRefresh: true),
                 child: const Text('Retry loading profile readiness'),
-              )
-            else ...[
+              ),
+            if (!_profileLoading && !_profileError && completion == null)
+              Text(
+                'Profile completion is unavailable.',
+                style: _profileText(AppType.caption, c.text3),
+              ),
+            if (completion != null) ...[
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(
-                      '$completed of ${steps.length} complete',
-                      style: _profileText(AppType.caption, c.text),
-                    ),
+                  Text(
+                    'Completion',
+                    style: _profileText(AppType.caption, c.text),
                   ),
                   Text(
-                    '${(completed * 100 / steps.length).round()}%',
+                    '$completion%',
                     style: _profileText(AppType.caption, c.accent),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               LinearProgressIndicator(
-                value: completed / steps.length,
+                value: completion / 100,
                 minHeight: 8,
                 color: c.accent,
                 backgroundColor: c.border,
                 borderRadius: BorderRadius.circular(99),
               ),
+            ],
+            if (_profile != null) ...[
               const SizedBox(height: 14),
               for (final (index, step) in steps.indexed) ...[
                 if (index > 0) Divider(height: 1, color: c.border),

@@ -67,7 +67,7 @@ void main() {
     );
   });
 
-  testWidgets('candidate avatars keep the photo framing at high density', (
+  testWidgets('candidate avatars crop photos to a circle at high density', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 3;
@@ -101,7 +101,11 @@ void main() {
     );
 
     final images = tester.widgetList<Image>(find.byType(Image));
-    expect(images.map((image) => image.fit), [BoxFit.contain, BoxFit.contain]);
+    expect(images.map((image) => image.fit), [BoxFit.cover, BoxFit.cover]);
+    expect(
+      find.ancestor(of: find.byType(Image), matching: find.byType(ClipOval)),
+      findsNWidgets(2),
+    );
     final urls = images.map(
       (image) => Uri.parse((image.image as NetworkImage).url),
     );

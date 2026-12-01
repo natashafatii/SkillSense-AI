@@ -322,9 +322,7 @@ class _CandidateSideNavState extends State<CandidateSideNav>
           indent: 14,
           endIndent: 14,
           color: context.themeOutline(
-            _isExpanded
-                ? const Color(0xFFE2E8F0)
-                : const Color(0xFFCBD5E1),
+            _isExpanded ? const Color(0xFFE2E8F0) : const Color(0xFFCBD5E1),
           ),
         ),
         const SizedBox(height: 18),

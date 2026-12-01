@@ -57,7 +57,6 @@ import 'screens/welcome/aperture_splash_screen.dart';
 import 'screens/welcome/welcome_screen.dart';
 import 'widgets/role_guard.dart';
 import 'widgets/recruiter_scaffold.dart';
-import 'widgets/mobile_home_indicator.dart';
 import 'services/api_client.dart';
 import 'services/auth_service.dart';
 import 'services/route_storage.dart';
@@ -178,9 +177,7 @@ Widget _appBuilder(BuildContext context, Widget? child) {
       : SystemUiOverlayStyle.dark;
   return AnnotatedRegion<SystemUiOverlayStyle>(
     value: overlay.copyWith(statusBarColor: Colors.transparent),
-    child: AppTypographyTheme(
-      child: mobileHomeIndicatorBuilder(context, child),
-    ),
+    child: AppTypographyTheme(child: child ?? const SizedBox.shrink()),
   );
 }
 

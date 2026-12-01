@@ -238,7 +238,7 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
   final _pageScroll = ScrollController();
   final _addSkillsFocus = FocusNode();
   final _dateFieldKey = GlobalKey();
-  final _sectionKeys = List.generate(6, (_) => GlobalKey());
+  final _sectionKeys = List.generate(7, (_) => GlobalKey());
   final _fieldFocus = List.generate(6, (_) => FocusNode());
   final _mixFocus = List.generate(6, (_) => FocusNode());
   final _salaryMaxFocus = FocusNode();
@@ -324,7 +324,7 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
     if (mix is Map) {
       for (var i = 0; i < _mix.length; i++) {
         final value = mix[_mixNames[i].toLowerCase()];
-        if (value is num) _mix[i] = value.toInt().clamp(0, 12);
+        _mix[i] = value is num ? value.toInt().clamp(0, 12) : 0;
       }
     }
   }
@@ -1850,7 +1850,10 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
   void _changeMix(int index, int delta, FocusNode focus) {
     if (index < 0 || index >= _mix.length) return;
     if (_mix[index] + delta < 0 || _totalQuestions + delta > 12) return;
-    setState(() => _mix[index] += delta);
+    setState(() {
+      _mix[index] += delta;
+      if (_totalQuestions > 0) _errors.remove('question_mix');
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && focus.canRequestFocus) focus.requestFocus();
     });
@@ -1983,6 +1986,8 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
           Text(_totalQuestions.toString(), style: _body(AppType.bodySm)),
         ],
       ),
+      if (_errors['question_mix'] case final error?)
+        KeyedSubtree(key: _sectionKeys[6], child: _errorText(error)),
     ],
   );
 
@@ -2300,7 +2305,7 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
   }
 
   Widget _readinessPanel() {
-    final items = _checklist;
+    final items = [..._checklist, ('Interview questions', _totalQuestions > 0)];
     final completed = items.where((item) => item.$2).length;
     return _panel(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
@@ -2339,7 +2344,11 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
               children: [
                 Expanded(child: _readinessItem(items[i])),
                 const SizedBox(width: 12),
-                Expanded(child: _readinessItem(items[i + 1])),
+                Expanded(
+                  child: i + 1 < items.length
+                      ? _readinessItem(items[i + 1])
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
           ],
@@ -2569,7 +2578,7 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
     );
   }
 
-  void _validatePublish() {
+  void _validatePublish({required bool requireQuestions}) {
     _errors.clear();
     if (_title.text.trim().isEmpty) _errors['title'] = 'Add a role title.';
     if (_location == null) _errors['location'] = 'Choose a location.';
@@ -2588,6 +2597,9 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
       _errors['description'] = 'Describe the role.';
     }
     if (_skills.isEmpty) _errors['skills'] = 'Add at least one skill.';
+    if (requireQuestions && _totalQuestions == 0) {
+      _errors['question_mix'] = 'Add at least one interview question.';
+    }
     setState(() {});
   }
 
@@ -2599,9 +2611,12 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
       'date',
       'description',
       'skills',
+      'question_mix',
     ];
     final index = order.indexWhere(_errors.containsKey);
     if (index < 0) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final fieldContext = _sectionKeys[index].currentContext;
     if (fieldContext != null) {
       await Scrollable.ensureVisible(
@@ -2611,7 +2626,9 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
       );
     }
     if (!mounted) return;
-    if (index == 0 || index == 2 || index == 4 || index == 5) {
+    if (order[index] == 'question_mix') {
+      _mixFocus[1].requestFocus();
+    } else if (index == 0 || index == 2 || index == 4 || index == 5) {
       (index == 5 ? _addSkillsFocus : _fieldFocus[index]).requestFocus();
     } else if (index == 1) {
       _fieldFocus[1].requestFocus();
@@ -2637,7 +2654,9 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
   Future<void> _saveRole({required bool publish}) async {
     if (_saving) return;
     if (publish || widget.initialJob != null) {
-      _validatePublish();
+      _validatePublish(
+        requireQuestions: publish || widget.initialJob?.isActive == true,
+      );
       if (_errors.isNotEmpty) {
         await _showFirstError();
         return;

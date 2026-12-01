@@ -281,7 +281,7 @@ class _ScreeningWorkspaceState extends State<_ScreeningWorkspace> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: ScreeningStyle.fill(context, ScreeningStyle.tint),
-            borderRadius: BorderRadius.circular(13),
+            shape: BoxShape.circle,
           ),
           child: ApplicantAvatarImage(
             imageUrl: app.candidateProfileImageUrl,

@@ -34,7 +34,7 @@ class ApplicantAvatarImage extends StatelessWidget {
         return ClipOval(
           child: Image.network(
             url,
-            fit: BoxFit.contain,
+            fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
             filterQuality: FilterQuality.high,

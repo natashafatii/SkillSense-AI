@@ -106,6 +106,10 @@ extension type ClerkSignUp._(JSObject _) implements JSObject {
   external String? get createdSessionId;
 }
 
+extension type ClerkApiError._(JSObject _) implements JSObject {
+  external JSArray<JSObject>? get errors;
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 // SignIn
 // ═══════════════════════════════════════════════════════════════════════

@@ -29,6 +29,13 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _passwordRejected = false;
+
+  String? get _passwordError =>
+      _passwordRejected ? BreachedPasswordException.message : null;
+
+  void _onPasswordChanged(String _) =>
+      setState(() => _passwordRejected = false);
 
   // ── Phone length tracker ───────────────────────────────────────────────────
   String _phoneNumber = '';
@@ -174,6 +181,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
   }
 
   Future<void> _register({bool isWeb = false}) async {
+    if (_isLoading) return;
     if (isWeb) {
       if (_firstNameController.text.trim().isEmpty ||
           _lastNameController.text.trim().isEmpty ||
@@ -201,6 +209,9 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
       if (!(_formKey.currentState?.validate() ?? false)) return;
     }
 
+    final submittedPassword = _passwordController.text;
+    final submittedConfirmation = _confirmController.text;
+    FocusScope.of(context).unfocus();
     setState(() {
       _isLoading = true;
     });
@@ -211,24 +222,34 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
         'last_name': _lastNameController.text.trim(),
         'email': _emailController.text.trim(),
         'phone': _phoneNumber,
-        'password': _passwordController.text,
-        'password_confirm': _confirmController.text,
+        'password': submittedPassword,
+        'password_confirm': submittedConfirmation,
       };
       await AuthService.registerCandidate(context, candidateData);
+      if (!mounted) return;
       _snack('Registration successful! Please verify your email.');
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => EmailVerificationScreen(
-              email: candidateData['email']!,
-              role: 'CANDIDATE',
-            ),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(
+            email: candidateData['email']!,
+            role: 'CANDIDATE',
           ),
-        );
+        ),
+      );
+    } on BreachedPasswordException {
+      if (mounted && _passwordController.text == submittedPassword) {
+        _passwordController.clear();
+        if (_confirmController.text == submittedConfirmation) {
+          _confirmController.clear();
+        }
+        setState(() => _passwordRejected = true);
+        _passwordFocus.requestFocus();
       }
     } catch (e) {
-      _snack(e.toString(), isError: true);
+      if (mounted) {
+        _snack(e.toString(), isError: true);
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -375,6 +396,8 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
             phoneFocus: _phoneFocus,
             passwordFocus: _passwordFocus,
             confirmFocus: _confirmFocus,
+            passwordError: _passwordError,
+            onPasswordChanged: _onPasswordChanged,
             obscurePassword: _obscurePassword,
             obscureConfirm: _obscureConfirm,
             onObscureToggle: () {
@@ -761,13 +784,14 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                     controller: _passwordController,
                                     focusNode: _passwordFocus,
                                     obscureText: _obscurePassword,
+                                    forceErrorText: _passwordError,
                                     style: GoogleFonts.publicSans(
                                       fontSize: 14,
                                       color: context.themeForeground(
                                         const Color(0xFF212121),
                                       ),
                                     ),
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: _onPasswordChanged,
                                     decoration: _decor(
                                       'Password',
                                       'Create a password (min 8 characters)',

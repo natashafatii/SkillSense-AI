@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // Recruiter fixture explicitly supplies its verified role to the private service.
 import 'package:skillsense_ai/services/recruitment_workflow_service.dart';
 import 'package:dio/dio.dart';
@@ -29,6 +31,62 @@ void main() {
   tearDown(() {
     ApiClient.reset();
     AuthService.currentUserNotifier.value = null;
+  });
+
+  testWidgets('Create Role blocks publishing a zero-question draft', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'create_role_draft_owner%40example.com': jsonEncode({
+        'title': 'Engineer',
+        'location': 'Karachi',
+        'minimum': '100,000',
+        'maximum': '200,000',
+        'deadline': DateTime.now()
+            .add(const Duration(days: 7))
+            .toIso8601String(),
+        'description': 'Build and maintain APIs.',
+        'skills': [
+          {'name': 'Python'},
+        ],
+        'mix': [0, 0, 0],
+      }),
+    });
+    final requests = <String>[];
+    final client = await ApiClient.getInstance();
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          requests.add(request.path);
+          handler.resolve(Response(requestOptions: request, statusCode: 400));
+        },
+      ),
+    );
+
+    await tester.pumpWidget(const MaterialApp(home: CreateRoleScreen()));
+    await tester.pumpAndSettle();
+    final publish = find.byKey(const Key('create-role-publish'));
+    await tester.ensureVisible(publish);
+    await tester.tap(publish);
+    await tester.pumpAndSettle();
+
+    final error = find.text('Add at least one interview question.');
+    expect(error.hitTestable(), findsOneWidget);
+    expect(requests, isEmpty);
+
+    final addQuestion = find.byKey(const Key('mix-plus-Behavioral'));
+    await tester.ensureVisible(addQuestion);
+    await tester.tap(addQuestion);
+    await tester.pumpAndSettle();
+    expect(error, findsNothing);
+    await tester.ensureVisible(publish);
+    await tester.tap(publish);
+    await tester.pumpAndSettle();
+    expect(requests, ['/jobs/']);
   });
 
   testWidgets('suggested skill chips fit fractional widths and scaled text', (

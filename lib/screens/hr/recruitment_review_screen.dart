@@ -1463,7 +1463,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: ScreeningStyle.tint,
-              borderRadius: BorderRadius.circular(13),
+              shape: BoxShape.circle,
             ),
             child: ApplicantAvatarImage(
               imageUrl: app.candidateProfileImageUrl,

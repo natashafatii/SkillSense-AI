@@ -57,7 +57,12 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen>
   List<Application> _allApplications = [];
   List<Interview> _interviews = [];
   List<Map<String, dynamic>> _resumes = [];
-  CandidateProfile? _profile;
+  CandidateProfile? _loadedProfile;
+  CandidateProfile? get _profile => !_current
+      ? null
+      : widget.loadProfile == null
+      ? ProfileService.currentProfileNotifier.value
+      : _loadedProfile;
   String? _applicationsError,
       _jobsError,
       _interviewsError,
@@ -99,7 +104,9 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SessionScope.invalidations.addListener(_clearAccountData);
-    ProfileService.currentProfileNotifier.addListener(_profileChanged);
+    if (widget.loadProfile == null) {
+      ProfileService.currentProfileNotifier.addListener(_profileChanged);
+    }
     _refresh(includeUser: true);
     _countdownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_current &&
@@ -165,7 +172,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen>
       _exploreJobs = [];
       _interviews = [];
       _resumes = [];
-      _profile = null;
+      _loadedProfile = null;
       _isLoading = false;
     });
   }
@@ -228,7 +235,6 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen>
   void _profileChanged() {
     if (!_current) return;
     setState(() {
-      _profile = ProfileService.currentProfileNotifier.value;
       _profileError = null;
     });
   }
@@ -243,7 +249,7 @@ class _CandidateHomeScreenState extends State<CandidateHomeScreen>
               ));
       if (_current) {
         setState(() {
-          _profile = profile;
+          if (widget.loadProfile != null) _loadedProfile = profile;
           _profileError = null;
         });
       }
