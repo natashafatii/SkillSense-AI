@@ -551,26 +551,50 @@ class AuthServiceWeb
     }
 
     // Step 1: Create the sign-up.
-    await client.signUp!
-        .create(
-          buildSignUpCreateParams(
-            emailAddress: email,
-            password: password,
-            firstName: firstName,
-            lastName: lastName,
-            unsafeMetadata: {
-              'role': role,
-              if (companyName != null && companyName.trim().isNotEmpty)
-                'company_name': companyName.trim(),
-            },
-          ),
-        )
-        .toDart;
+    try {
+      await client.signUp!
+          .create(
+            buildSignUpCreateParams(
+              emailAddress: email,
+              password: password,
+              firstName: firstName,
+              lastName: lastName,
+              unsafeMetadata: {
+                'role': role,
+                if (companyName != null && companyName.trim().isNotEmpty)
+                  'company_name': companyName.trim(),
+              },
+            ),
+          )
+          .toDart;
+    } catch (error) {
+      if (_isBreachedPasswordError(error)) {
+        throw const BreachedPasswordException();
+      }
+      rethrow;
+    }
 
     // Step 2: Request email verification code.
     await client.signUp!
         .prepareEmailAddressVerification(buildPrepareEmailVerificationParams())
         .toDart;
+  }
+
+  bool _isBreachedPasswordError(Object error) {
+    try {
+      final value = error as JSAny;
+      if (!value.isA<JSObject>()) return false;
+      final errors = (value as ClerkApiError).errors;
+      return errors != null &&
+          errors.isA<JSArray>() &&
+          errors.toDart.any(
+            (item) =>
+                readStringProperty(item, 'code') ==
+                BreachedPasswordException.clerkCode,
+          );
+    } on TypeError {
+      return false;
+    }
   }
 
   @override

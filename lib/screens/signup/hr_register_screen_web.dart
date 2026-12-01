@@ -24,6 +24,8 @@ class HrRegisterScreenWeb extends StatelessWidget {
   final FocusNode companyFocus;
   final FocusNode passwordFocus;
   final FocusNode confirmFocus;
+  final String? passwordError;
+  final ValueChanged<String>? onPasswordChanged;
   final bool obscurePassword;
   final bool obscureConfirm;
   final VoidCallback onObscureToggle;
@@ -46,6 +48,8 @@ class HrRegisterScreenWeb extends StatelessWidget {
     required this.companyFocus,
     required this.passwordFocus,
     required this.confirmFocus,
+    this.passwordError,
+    this.onPasswordChanged,
     required this.obscurePassword,
     required this.obscureConfirm,
     required this.onObscureToggle,
@@ -481,6 +485,8 @@ class HrRegisterScreenWeb extends StatelessWidget {
                                           _CustomTextField(
                                             controller: passwordController,
                                             focusNode: passwordFocus,
+                                            errorText: passwordError,
+                                            onChanged: onPasswordChanged,
                                             hintText:
                                                 'Create a password (min 8 characters)',
                                             obscureText: obscurePassword,
@@ -501,7 +507,8 @@ class HrRegisterScreenWeb extends StatelessWidget {
                                           AnimatedBuilder(
                                             animation: passwordFocus,
                                             builder: (context, child) {
-                                              if (!passwordFocus.hasFocus) {
+                                              if (!passwordFocus.hasFocus ||
+                                                  passwordError != null) {
                                                 return const SizedBox.shrink();
                                               }
                                               return Padding(
@@ -845,6 +852,8 @@ class _CustomTextField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final String hintText;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
   final bool obscureText;
   final Widget? suffixIcon;
   final TextInputType keyboardType;
@@ -853,6 +862,8 @@ class _CustomTextField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.hintText,
+    this.errorText,
+    this.onChanged,
     this.obscureText = false,
     this.suffixIcon,
     this.keyboardType = TextInputType.text,
@@ -877,6 +888,7 @@ class _CustomTextField extends StatelessWidget {
       child: TextField(
         controller: controller,
         focusNode: focusNode,
+        onChanged: onChanged,
         obscureText: obscureText,
         keyboardType: keyboardType,
         style: GoogleFonts.inter(
@@ -885,6 +897,8 @@ class _CustomTextField extends StatelessWidget {
         ),
         decoration: InputDecoration(
           hintText: hintText,
+          errorText: errorText,
+          errorMaxLines: 2,
           hintStyle: GoogleFonts.inter(
             color: context.themeForeground(const Color(0xFF94A3B8)),
             fontSize: 14,

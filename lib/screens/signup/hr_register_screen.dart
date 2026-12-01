@@ -28,6 +28,13 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _passwordRejected = false;
+
+  String? get _passwordError =>
+      _passwordRejected ? BreachedPasswordException.message : null;
+
+  void _onPasswordChanged(String _) =>
+      setState(() => _passwordRejected = false);
 
   // ── Phone length tracker ───────────────────────────────────────────────────
   final String _phoneNumber = '';
@@ -171,8 +178,12 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
   }
 
   Future<void> _register({bool isWeb = false}) async {
+    if (_isLoading) return;
     if (!isWeb && !(_formKey.currentState?.validate() ?? false)) return;
 
+    final submittedPassword = _passwordController.text;
+    final submittedConfirmation = _confirmController.text;
+    FocusScope.of(context).unfocus();
     setState(() {
       _isLoading = true;
     });
@@ -210,24 +221,34 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
         'company_name': _companyNameController.text.trim(),
         'email': _emailController.text.trim(),
         'phone': isWeb && _phoneNumber.isEmpty ? '+923000000000' : _phoneNumber,
-        'password': _passwordController.text,
-        'password_confirm': _confirmController.text,
+        'password': submittedPassword,
+        'password_confirm': submittedConfirmation,
       };
       await AuthService.registerRecruiter(context, recruiterData);
+      if (!mounted) return;
       _snack('Registration successful! Please verify your email.');
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => EmailVerificationScreen(
-              email: recruiterData['email']!,
-              role: 'RECRUITER',
-            ),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(
+            email: recruiterData['email']!,
+            role: 'RECRUITER',
           ),
-        );
+        ),
+      );
+    } on BreachedPasswordException {
+      if (mounted && _passwordController.text == submittedPassword) {
+        _passwordController.clear();
+        if (_confirmController.text == submittedConfirmation) {
+          _confirmController.clear();
+        }
+        setState(() => _passwordRejected = true);
+        _passwordFocus.requestFocus();
       }
     } catch (e) {
-      _snack(e.toString().replaceAll('Exception: ', ''));
+      if (mounted) {
+        _snack(e.toString().replaceAll('Exception: ', ''));
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -372,6 +393,8 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
             companyFocus: _companyNameFocus,
             passwordFocus: _passwordFocus,
             confirmFocus: _confirmFocus,
+            passwordError: _passwordError,
+            onPasswordChanged: _onPasswordChanged,
             obscurePassword: _obscurePassword,
             obscureConfirm: _obscureConfirm,
             onObscureToggle: () =>
@@ -707,13 +730,14 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
                                     controller: _passwordController,
                                     focusNode: _passwordFocus,
                                     obscureText: _obscurePassword,
+                                    forceErrorText: _passwordError,
                                     style: GoogleFonts.publicSans(
                                       fontSize: 14,
                                       color: context.themeForeground(
                                         const Color(0xFF212121),
                                       ),
                                     ),
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: _onPasswordChanged,
                                     decoration: _decor(
                                       'Password',
                                       'Create a password (min 8 characters)',

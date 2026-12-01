@@ -42,11 +42,8 @@ LiveInterviewExchange liveInterviewExchange(
 
     // The interviewer can acknowledge or clarify while an answer is in
     // progress. Only a different numbered question closes the guarded answer.
-    final opening = _numberedQuestion.firstMatch(text);
-    if (guarded != null &&
-        number != null &&
-        opening != null &&
-        int.tryParse(opening.group(1)!) != number) {
+    final spokenNumber = guarded == null ? null : _spokenQuestionNumber(text);
+    if (number != null && spokenNumber != null && spokenNumber != number) {
       if (active != null) break;
       agentSpeech = '';
       continue;
@@ -54,7 +51,7 @@ LiveInterviewExchange liveInterviewExchange(
     // The provider can split the question into several adjacent utterances.
     final spoken = _words(text);
     agentSpeech = agentSpeech.isEmpty ? spoken : '$agentSpeech $spoken';
-    int? match;
+    int? match = number != null && spokenNumber == number ? 0 : null;
     for (var i = 0; i < patterns.length; i++) {
       final question = patterns[i].trim();
       if (question.isNotEmpty &&
@@ -90,9 +87,57 @@ LiveInterviewExchange liveInterviewExchange(
 
 final _wordBreaks = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 final _numberedQuestion = RegExp(
-  r'^question\s+(\d+)[.:]',
+  r'(?:^|[.!?]\s+)question\s+([\w-]+(?:[ -]\w+)?)[.:,]',
   caseSensitive: false,
 );
+
+int? _spokenQuestionNumber(String text) {
+  final ordinal = _numberedQuestion.firstMatch(text)?.group(1)?.toLowerCase();
+  if (ordinal == null) return null;
+  final digits = int.tryParse(ordinal);
+  if (digits != null) return digits;
+  const units = [
+    'zero',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+    'thirteen',
+    'fourteen',
+    'fifteen',
+    'sixteen',
+    'seventeen',
+    'eighteen',
+    'nineteen',
+  ];
+  const tens = [
+    'twenty',
+    'thirty',
+    'forty',
+    'fifty',
+    'sixty',
+    'seventy',
+    'eighty',
+    'ninety',
+  ];
+  final words = ordinal.split(RegExp(r'[ -]'));
+  final unit = units.indexOf(words.last);
+  final ten = tens.indexOf(words.first);
+  if (words.length == 1) {
+    if (unit > 0) return unit;
+    return ten < 0 ? null : (ten + 2) * 10;
+  }
+  if (ordinal == 'one hundred') return 100;
+  return ten >= 0 && unit > 0 && unit < 10 ? (ten + 2) * 10 + unit : null;
+}
 
 String _words(String value) =>
     value.toLowerCase().replaceAll(_wordBreaks, ' ').trim();

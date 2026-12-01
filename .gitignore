@@ -182,6 +182,7 @@ test/goldens/*
 !test/schedule_reference_qa_test.dart
 !test/scheduling_question_visibility_test.dart
 !test/signup_role_selection_mobile_test.dart
+!test/signup_password_retry_test.dart
 !test/web_console_regressions_test.dart
 
 !test/interview_workspace_test.dart

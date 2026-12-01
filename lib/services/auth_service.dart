@@ -12,7 +12,11 @@ import 'resume_service.dart';
 import 'session_scope.dart';
 
 export 'auth_service_interface.dart'
-    show SignInResult, SignInResultStatus, RoleMismatchException;
+    show
+        BreachedPasswordException,
+        SignInResult,
+        SignInResultStatus,
+        RoleMismatchException;
 
 // Conditional import selects the right factory at compile time.
 import 'auth_service_stub.dart'

@@ -179,15 +179,25 @@ class AuthServiceNative
     if (companyName != null && companyName.trim().isNotEmpty) {
       metadata['company_name'] = companyName.trim();
     }
-    await _requireAuth.attemptSignUp(
-      strategy: clerk.Strategy.emailCode,
-      emailAddress: email,
-      password: password,
-      passwordConfirmation: password,
-      firstName: firstName,
-      lastName: lastName,
-      metadata: metadata,
-    );
+    try {
+      await _requireAuth.attemptSignUp(
+        strategy: clerk.Strategy.emailCode,
+        emailAddress: email,
+        password: password,
+        passwordConfirmation: password,
+        firstName: firstName,
+        lastName: lastName,
+        metadata: metadata,
+      );
+    } on clerk.ClerkError catch (error) {
+      if (error.errors?.errors?.any(
+            (item) => item.code == BreachedPasswordException.clerkCode,
+          ) ??
+          false) {
+        throw const BreachedPasswordException();
+      }
+      rethrow;
+    }
     // email code and call verifySignUpCode().
   }
 

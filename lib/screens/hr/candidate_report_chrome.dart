@@ -68,10 +68,7 @@ class _ReportAvatar extends StatelessWidget {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: palette.soft,
-      borderRadius: BorderRadius.circular(size == 43 ? 12 : 9),
-    ),
+    decoration: BoxDecoration(color: palette.soft, shape: BoxShape.circle),
     child: imageUrl?.trim().isNotEmpty == true
         ? ApplicantAvatarImage(
             imageUrl: imageUrl,

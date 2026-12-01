@@ -262,6 +262,36 @@ void main() {
     );
   });
 
+  test(
+    'a transcribed question number anchors captions to the approved question',
+    () {
+      final current = snapshot(
+        conversation: {
+          'question_number': 2,
+          'question_text': 'How would you implement a queue with backpressure?',
+        },
+      );
+      final exchange = liveInterviewExchange(current, [
+        (role: 'agent', text: 'Question one. Explain a queue.'),
+        (role: 'user', text: 'This is the first answer.'),
+        (
+          role: 'agent',
+          text:
+              'Question two, how would you implement back pressure in a queue?',
+        ),
+        (role: 'user', text: 'I would bound the queue.'),
+        (role: 'agent', text: 'Question three. What would you monitor?'),
+        (role: 'user', text: 'This is the third answer.'),
+      ]);
+      expect(exchange.number, 2);
+      expect(
+        exchange.question,
+        'How would you implement a queue with backpressure?',
+      );
+      expect(exchange.answer, 'I would bound the queue.');
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
   lifecycleTest(
     'voice cannot acquire microphone before preflight release; interruption fences late handoff',

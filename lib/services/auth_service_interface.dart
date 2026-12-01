@@ -29,6 +29,14 @@ abstract interface class GoogleOAuthService {
 
 enum SignInResultStatus { complete, verificationRequired }
 
+class BreachedPasswordException implements Exception {
+  const BreachedPasswordException();
+
+  static const clerkCode = 'form_password_pwned';
+  static const message =
+      'This password was found in a data breach. Choose a different password.';
+}
+
 class RoleMismatchException implements Exception {
   final String role;
   const RoleMismatchException(this.role);

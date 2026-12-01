@@ -684,6 +684,18 @@ class _CandidateResumeManagementScreenState
                             ),
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 620),
+                          child: Text(
+                            'For more accurate extraction, upload an ATS-friendly PDF or DOCX with a simple layout and selectable text.',
+                            style: _resumeText(
+                              context,
+                              AppType.body,
+                              color: _resumeMuted,
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 24),
                         LayoutBuilder(
                           builder: (context, constraints) {
