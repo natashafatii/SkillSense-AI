@@ -529,7 +529,9 @@ class _HrOnboardingFlowWebState extends State<HrOnboardingFlowWeb> {
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.webRoleHr,
+                                    color: context.themeForeground(
+                                      AppColors.webRoleHr,
+                                    ),
                                   ),
                                 ),
                               ),

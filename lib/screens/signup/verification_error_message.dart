@@ -17,17 +17,23 @@ String verificationErrorMessage(Object error) {
   ).firstMatch(details);
   final code = status ?? int.tryParse(embeddedStatus?.group(1) ?? '');
 
-  if (code == 422 ||
-      details.contains('form_code_incorrect') ||
-      details.contains('incorrect code')) {
-    return 'Incorrect code. Please try again.';
+  if (details.contains('verification_expired')) {
+    return 'This code expired. Resend the code and use the newest email.';
   }
-  if (code == 400 ||
-      details.contains('form_param_missing') ||
+  if (details.contains('verification_failed') ||
+      details.contains('verification_not_sent')) {
+    return 'Request a new code to continue.';
+  }
+  if (details.contains('form_code_incorrect') ||
+      details.contains('incorrect code')) {
+    return 'Incorrect code. Check the newest email or request a new code.';
+  }
+  if (details.contains('form_param_missing') ||
       details.contains('missing digits')) {
     return 'Please enter the 6-digit code.';
   }
   if (code == 429 ||
+      details.contains('verification_code_too_many_') ||
       details.contains('rate limit') ||
       details.contains('too many attempts') ||
       details.contains('too many requests')) {

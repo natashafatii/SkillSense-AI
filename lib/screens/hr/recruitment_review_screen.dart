@@ -803,6 +803,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
     return _reviewCard(
       'Decision',
       height: height,
+      inlineBadge: true,
       badge: _pill(
         d == null
             ? 'PENDING'
@@ -866,14 +867,16 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      d.outcome ?? 'Unrecorded',
-                      style: AppType.h2.style(
-                        context,
-                        color: context.themeForeground(
-                          d.outcome == 'HIRE'
-                              ? const Color(0xFF067A63)
-                              : const Color(0xFFA52F43),
+                    Flexible(
+                      child: Text(
+                        d.outcome ?? 'Unrecorded',
+                        style: AppType.h2.style(
+                          context,
+                          color: context.themeForeground(
+                            d.outcome == 'HIRE'
+                                ? const Color(0xFF067A63)
+                                : const Color(0xFFA52F43),
+                          ),
                         ),
                       ),
                     ),
@@ -1087,7 +1090,12 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
         children: [
           Icon(icon, size: 16),
           const SizedBox(width: 6),
-          Expanded(child: Text(label, style: AppType.button.style(context))),
+          Expanded(
+            child: Text(
+              label,
+              style: AppType.button.style(context).copyWith(fontSize: 13),
+            ),
+          ),
         ],
       ),
     ),
@@ -1164,9 +1172,16 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
         isScrollable: true,
         tabAlignment: TabAlignment.start,
         onTap: (index) => setState(() => _tab = index),
-        labelStyle: AppType.bodySm.style(context, weight: FontWeight.w500),
+        labelStyle: AppType.bodySm.style(context, weight: FontWeight.w600),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 14),
         indicatorSize: TabBarIndicatorSize.label,
-        indicatorColor: context.themeForeground(const Color(0xFF16213A)),
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(
+            color: context.themeForeground(const Color(0xFF16213A)),
+            width: 2,
+          ),
+          borderRadius: BorderRadius.circular(2),
+        ),
         labelColor: context.themeForeground(const Color(0xFF16213A)),
         unselectedLabelColor: context.themeForeground(const Color(0xFF3D4A63)),
         dividerColor: context.themeOutline(const Color(0xFFE2E8F2)),
@@ -1205,7 +1220,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
               summary,
               const SizedBox(height: 14),
               tabs,
-              const SizedBox(height: 14),
+              const SizedBox(height: 22),
               ...notices,
               decisions(r),
               ..._tabContent(r),
@@ -1228,7 +1243,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
               ),
               const SizedBox(height: 14),
               tabs,
-              const SizedBox(height: 14),
+              const SizedBox(height: 22),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1297,6 +1312,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
     String title, {
     Widget? badge,
     Widget? leading,
+    bool inlineBadge = false,
     double? height,
     required List<Widget> children,
   }) {
@@ -1343,12 +1359,21 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                         const SizedBox(width: 10),
                       ],
                       Expanded(
-                        child: Text(title, style: AppType.h4.style(context)),
+                        child: Text(
+                          title,
+                          style: AppType.h4
+                              .style(context)
+                              .copyWith(
+                                fontSize: 15,
+                                letterSpacing: -.2,
+                                height: 1.4,
+                              ),
+                        ),
                       ),
                     ],
                   );
                   if (badge != null &&
-                      (bounds.maxWidth < 360 ||
+                      (bounds.maxWidth < (inlineBadge ? 220 : 360) ||
                           MediaQuery.textScalerOf(context).scale(13) > 16)) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1848,6 +1873,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
       _displayStatus(category),
       height: height,
       leading: ReviewQuestionBadge(category: category),
+      inlineBadge: true,
       badge: Text.rich(
         TextSpan(
           children: [
@@ -1968,6 +1994,11 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
             final tiles = [
               for (final (index, metric) in metrics.indexed)
                 Container(
+                  constraints: BoxConstraints(
+                    minHeight: height == null
+                        ? 0
+                        : (height - 168).clamp(134.0, 190.0),
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
@@ -1993,6 +2024,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           (index == 2 ? 'Combined' : metric.$1).toUpperCase(),
@@ -2001,14 +2033,20 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                         const SizedBox(height: 9),
                         Text(
                           percent(metric.$2),
-                          style: AppType.h1.style(
-                            context,
-                            color: index == 2
-                                ? Colors.white
-                                : context.themeForeground(
-                                    const Color(0xFF16213A),
-                                  ),
-                          ),
+                          style: AppType.h1
+                              .style(
+                                context,
+                                color: index == 2
+                                    ? Colors.white
+                                    : context.themeForeground(
+                                        const Color(0xFF16213A),
+                                      ),
+                              )
+                              .copyWith(
+                                fontSize: 30,
+                                height: 1,
+                                letterSpacing: -1,
+                              ),
                         ),
                         const SizedBox(height: 7),
                         if (descriptions[index].isNotEmpty)
@@ -2054,6 +2092,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                       for (final (_, value, factor, color) in contributions)
                         if (value != null && factor != null && factor > 0)
                           SizedBox(
+                            height: 10,
                             width:
                                 bounds.maxWidth *
                                 value.clamp(0, 100) *
@@ -2067,7 +2106,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 14,
             runSpacing: 5,
@@ -2199,7 +2238,7 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  Flexible(
+                  Expanded(
                     child: Text(
                       entry.$2,
                       textAlign: TextAlign.end,
@@ -2339,31 +2378,41 @@ class _RecruitmentReviewScreenState extends State<RecruitmentReviewScreen> {
         primaryTextTheme: theme.primaryTextTheme,
       ),
       child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Column(
-          children: [
-            RecruiterTopBar(
-              pageTitle: dashboard ? 'Interview review' : 'Evidence review',
-              onBackTap: dashboard
-                  ? () => Navigator.of(context).maybePop()
-                  : null,
-              showRefreshButton: true,
-              onRefreshTap: controller.busy || controller.loading
-                  ? null
-                  : _refresh,
-            ),
-            if (controller.loading || controller.busy)
-              const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: DefaultTextStyle(
-                style: AppType.numeric.style(
-                  context,
-                  color: context.themeForeground(const Color(0xFF16213A)),
-                ),
-                child: _workspace(r),
+        backgroundColor: context.themeCanvas(const Color(0xFFF5F7FB)),
+        body: SafeArea(
+          child: Column(
+            children: [
+              RecruiterTopBar(
+                style: dashboard
+                    ? RecruiterTopBarStyle.interviewReview
+                    : RecruiterTopBarStyle.standard,
+                pageTitle: dashboard ? 'Interview review' : 'Evidence review',
+                onBackTap: dashboard
+                    ? () => Navigator.of(context).maybePop()
+                    : null,
+                showRefreshButton: true,
+                onRefreshTap: controller.busy || controller.loading
+                    ? null
+                    : _refresh,
               ),
-            ),
-          ],
+              if (controller.loading || controller.busy)
+                const LinearProgressIndicator(minHeight: 2),
+              Expanded(
+                child: DefaultTextStyle(
+                  style: AppType.numeric.style(
+                    context,
+                    color: context.themeForeground(const Color(0xFF16213A)),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1560),
+                      child: _workspace(r),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

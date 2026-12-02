@@ -1,6 +1,7 @@
 import 'package:skillsense_ai/theme/app_typography.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'notification_unread_scope.dart';
+import 'recruiter_credit_scope.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -14,6 +15,8 @@ class AppNavState {
   static int unreadInterviews = 0;
   static bool hasUnreadNotifications = false;
 }
+
+enum RecruiterTopBarStyle { standard, interviewReview }
 
 /// Shared workspace header for recruiter and candidate screens.
 class RecruiterTopBar extends StatelessWidget {
@@ -45,9 +48,11 @@ class RecruiterTopBar extends StatelessWidget {
     this.ancestor = 'Workspace',
     this.breadcrumbSegments,
     this.mobileTitle,
+    this.mobileTitleStyle,
     this.showTrailingButton = false,
     this.mobileBreakpoint = 900,
     this.desktopAccessory,
+    this.style = RecruiterTopBarStyle.standard,
   });
 
   final String pageTitle;
@@ -76,14 +81,17 @@ class RecruiterTopBar extends StatelessWidget {
   final String ancestor;
   final List<String>? breadcrumbSegments;
   final String? mobileTitle;
+  final TextStyle? mobileTitleStyle;
   final bool showTrailingButton;
   final double mobileBreakpoint;
   final Widget? desktopAccessory;
+  final RecruiterTopBarStyle style;
 
   @override
   Widget build(BuildContext context) =>
       NotificationUnreadScope(builder: _header);
   Widget _header(BuildContext context, int count) {
+    final reviewStyle = style == RecruiterTopBarStyle.interviewReview;
     final mobile = MediaQuery.sizeOf(context).width < mobileBreakpoint;
     final dark = this.dark || context.isDarkTheme;
     final darkHeader = dark && !mobile;
@@ -113,6 +121,9 @@ class RecruiterTopBar extends StatelessWidget {
         ? TypographyColors.candidateAccent
         : TypographyColors.recruiterAccent;
     final showUnread = useExactUnread ? hasUnread : count > 0;
+    final credits = candidate || reviewStyle
+        ? null
+        : RecruiterCreditScope.of(context);
     void openNotifications() => Navigator.of(context).pushNamed(
       candidate ? '/candidate/notifications' : '/recruiter/notifications',
     );
@@ -146,25 +157,60 @@ class RecruiterTopBar extends StatelessWidget {
           mobileTitle ?? pageTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppType.h1.style(context, color: text),
+          style: mobileTitleStyle ?? AppType.h1.style(context, color: text),
         );
         Widget breadcrumbText(int index) => Text(
-          breadcrumbs[index],
+          reviewStyle ? breadcrumbs[index].toUpperCase() : breadcrumbs[index],
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppType.caption.style(
-            context,
-            color: index == breadcrumbs.length - 1 ? text : text2,
-          ),
+          style: reviewStyle
+              ? TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.2,
+                  color: index == breadcrumbs.length - 1 ? text : text2,
+                )
+              : AppType.caption.style(
+                  context,
+                  color: index == breadcrumbs.length - 1 ? text : text2,
+                ),
+        );
+        final breadcrumbTrail = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < breadcrumbs.length; i++) ...[
+              if (i > 0) ...[
+                const SizedBox(width: 7),
+                Text('/', style: AppType.caption.style(context, color: text2)),
+                const SizedBox(width: 7),
+              ],
+              if (desktopAccessory != null ||
+                  breadcrumbs.length == 1 ||
+                  (breadcrumbs.length == 2 && i == 1) ||
+                  (breadcrumbs.length > 2 &&
+                      i > 0 &&
+                      i < breadcrumbs.length - 1))
+                Flexible(child: breadcrumbText(i))
+              else
+                breadcrumbText(i),
+            ],
+          ],
         );
         return RepaintBoundary(
           child: ClipRect(
             child: Container(
-              height: 58,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
+              height: reviewStyle ? 56 : 58,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact
+                    ? 14
+                    : reviewStyle
+                    ? 20
+                    : 22,
+              ),
               decoration: BoxDecoration(
                 color: surface.withValues(alpha: .92),
-                gradient: compact
+                gradient: compact && !reviewStyle
                     ? LinearGradient(
                         colors: [
                           context.themeSurface(const Color(0xFFF7F8FF)),
@@ -202,44 +248,26 @@ class RecruiterTopBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    SvgPicture.asset(
-                      'assets/images/logo.svg',
-                      width: 26,
-                      height: 26,
-                    ),
-                    const SizedBox(width: 10),
+                    if (!reviewStyle) ...[
+                      SvgPicture.asset(
+                        'assets/images/logo.svg',
+                        width: 26,
+                        height: 26,
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                   ],
                   if (!compact)
                     Expanded(
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < breadcrumbs.length; i++) ...[
-                            if (i > 0) ...[
-                              const SizedBox(width: 7),
-                              Text(
-                                '/',
-                                style: AppType.caption.style(
-                                  context,
-                                  color: text2,
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                            ],
-                            if (breadcrumbs.length == 1 ||
-                                (breadcrumbs.length == 2 && i == 1) ||
-                                (breadcrumbs.length > 2 &&
-                                    i > 0 &&
-                                    i < breadcrumbs.length - 1))
-                              Flexible(child: breadcrumbText(i))
-                            else
-                              breadcrumbText(i),
-                          ],
-                          if (desktopAccessory != null) ...[
-                            const SizedBox(width: 16),
-                            desktopAccessory!,
-                          ],
-                        ],
-                      ),
+                      child: desktopAccessory == null
+                          ? breadcrumbTrail
+                          : Row(
+                              children: [
+                                Flexible(child: breadcrumbTrail),
+                                const SizedBox(width: 16),
+                                desktopAccessory!,
+                              ],
+                            ),
                     )
                   else
                     Expanded(
@@ -270,8 +298,10 @@ class RecruiterTopBar extends StatelessWidget {
                   else if (showSearch && !compact)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
-                      width: (constraints.maxWidth * .36).clamp(160.0, 300.0),
-                      height: 34,
+                      width: reviewStyle
+                          ? (constraints.maxWidth * .30).clamp(160.0, 280.0)
+                          : (constraints.maxWidth * .36).clamp(160.0, 300.0),
+                      height: reviewStyle ? 36 : 34,
                       decoration: BoxDecoration(
                         color: field,
                         borderRadius: BorderRadius.circular(11),
@@ -337,6 +367,16 @@ class RecruiterTopBar extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (credits != null) ...[
+                    SizedBox(width: compact ? 6 : 12),
+                    _creditButton(
+                      context,
+                      credits.available,
+                      compact: compact,
+                      accent: accent,
+                      edge: edge,
+                    ),
+                  ],
                   SizedBox(width: compact ? 8 : 12),
                   _iconButton(
                     key: const Key('recruiter-top-bell'),
@@ -370,7 +410,7 @@ class RecruiterTopBar extends StatelessWidget {
                     SizedBox(width: compact ? 8 : 10),
                     actionAccessory!,
                   ],
-                  if (compact) ...[
+                  if (compact && !reviewStyle) ...[
                     const SizedBox(width: 8),
                     if (candidate)
                       Tooltip(
@@ -448,6 +488,80 @@ class RecruiterTopBar extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _creditButton(
+    BuildContext context,
+    int? available, {
+    required bool compact,
+    required Color accent,
+    required Color edge,
+  }) {
+    const route = '/recruiter/billing';
+    final count = available == null
+        ? '—'
+        : MaterialLocalizations.of(context).formatDecimal(available);
+    final label = available == null
+        ? 'Interview credit balance unavailable. Open billing'
+        : '$count available interview credits. Open billing';
+    void open() {
+      if (ModalRoute.of(context)?.settings.name != route) {
+        Navigator.of(context).pushNamed(route);
+      }
+    }
+
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        label: label,
+        button: true,
+        excludeSemantics: true,
+        onTap: open,
+        child: Material(
+          color: accent.withValues(alpha: .08),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(
+              color: Color.alphaBlend(accent.withValues(alpha: .17), edge),
+            ),
+          ),
+          child: InkWell(
+            key: const Key('recruiter-top-credits'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: open,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: compact ? 38 : 34,
+                maxWidth: compact ? 76 : 140,
+              ),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 16,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        compact ? count : '$count credits',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.numeric.style(context, color: accent),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

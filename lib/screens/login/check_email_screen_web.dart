@@ -112,6 +112,7 @@ class _CheckEmailScreenWebState extends State<CheckEmailScreenWeb> {
       backgroundColor: context.themeCanvas(Colors.white),
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final showLeftPanel = constraints.maxWidth >= Responsive.mobileMax;
           final horizontalPadding = Responsive.getSpacing(
             context,
             mobile: 24,
@@ -124,7 +125,8 @@ class _CheckEmailScreenWebState extends State<CheckEmailScreenWeb> {
               child: IntrinsicHeight(
                 child: Stack(
                   children: [
-                    const Positioned.fill(child: WebAuthBackground()),
+                    if (showLeftPanel)
+                      const Positioned.fill(child: WebAuthBackground()),
                     Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
@@ -133,7 +135,7 @@ class _CheckEmailScreenWebState extends State<CheckEmailScreenWeb> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (constraints.maxWidth >= 900)
+                            if (showLeftPanel)
                               WebAuthLeftPanel(
                                 eyebrow: AppConstants.checkEmailWebEyebrow,
                                 headline: AppConstants.checkEmailWebHeadline,

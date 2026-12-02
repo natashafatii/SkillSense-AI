@@ -90,7 +90,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   String get _code => _controllers.map((c) => c.text).join();
 
   Future<void> _verify() async {
-    if (_isLoading) return;
+    if (_isLoading || _isResending) return;
     final code = _code;
     if (!_codeVerified && code.length != 6) {
       setState(() => _error = 'Please enter the 6-digit code.');
@@ -149,7 +149,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
   }
 
   Future<void> _resendCode() async {
-    if (_isResending) return;
+    if (_isResending || _isLoading || _codeVerified) return;
     setState(() {
       _isResending = true;
       _error = null;
@@ -160,9 +160,14 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
       } else {
         await AuthService.resendSignUpCode();
       }
-      if (mounted) _snack('A new verification code has been sent.');
+      if (!mounted) return;
+      for (final controller in _controllers) {
+        controller.clear();
+      }
+      _focusNodes.first.requestFocus();
+      _snack('A new verification code has been sent.');
     } catch (e) {
-      if (kDebugMode) debugPrint('Resend verification code failed: $e');
+      if (kDebugMode) debugPrint('Resend verification code failed.');
       if (mounted) {
         setState(() {
           _error = verificationErrorMessage(e);
@@ -192,10 +197,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
     if (value.length == 1 && index < 5) {
       _focusNodes[index + 1].requestFocus();
     }
-    // Auto-submit when all 6 digits are entered.
-    if (_code.length == 6) {
-      _verify();
-    }
+    if (_error != null) setState(() => _error = null);
   }
 
   // Navigation / special keys that have no meaning in a single-digit
@@ -346,6 +348,12 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                               child: TextField(
                                 controller: _controllers[i],
                                 focusNode: _focusNodes[i],
+                                readOnly:
+                                    _isLoading || _isResending || _codeVerified,
+                                textInputAction: i == 5
+                                    ? TextInputAction.done
+                                    : TextInputAction.next,
+                                onSubmitted: i == 5 ? (_) => _verify() : null,
                                 textAlign: TextAlign.center,
                                 keyboardType: TextInputType.number,
                                 maxLength: 1,
@@ -455,7 +463,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _verify,
+                      onPressed: _isLoading || _isResending ? null : _verify,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -489,7 +497,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen>
 
                   // ── Resend / back link ──────────────────────────────
                   TextButton(
-                    onPressed: _isResending ? null : _resendCode,
+                    onPressed: _isResending || _isLoading || _codeVerified
+                        ? null
+                        : _resendCode,
                     child: Text(
                       _isResending ? 'Sending…' : 'Resend code',
                       style: GoogleFonts.publicSans(

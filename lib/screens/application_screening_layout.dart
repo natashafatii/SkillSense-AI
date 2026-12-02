@@ -562,7 +562,7 @@ class _ScreeningWorkspaceState extends State<_ScreeningWorkspace> {
                                       key: ValueKey('preparation-${app!.id}'),
                                       applicationId: app.id,
                                       application: app,
-                                      onSchedule: widget.schedule,
+                                      useScreeningLayout: true,
                                       onApprovalChanged: (id, revision) {
                                         final approved =
                                             id != null && revision != null;
@@ -776,12 +776,16 @@ class _ScreeningWorkspaceState extends State<_ScreeningWorkspace> {
       recorded,
     )) {
       (true, _, _, _, _, _) => (
-        'Ready for interview preparation',
-        'This applicant is eligible for scheduling. Review the interview questions before choosing a time.',
-        _approved ? 'Schedule interview' : 'Review interview questions',
-        widget.busy
+        _approved
+            ? 'Waiting for candidate booking'
+            : 'Ready for interview preparation',
+        _approved
+            ? 'The candidate can now choose an interview time.'
+            : 'Review and approve the question set to invite the candidate to book.',
+        _approved ? 'Questions approved' : 'Review interview questions',
+        widget.busy || _approved
             ? null
-            : _approved || app.status != ApplicationStatus.screened
+            : app.status != ApplicationStatus.screened
             ? widget.schedule
             : () => _jump(_questions),
       ),

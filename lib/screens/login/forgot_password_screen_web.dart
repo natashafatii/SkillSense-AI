@@ -1,6 +1,5 @@
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import '../../widgets/pre_auth_button_style.dart';
-import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
@@ -91,6 +90,7 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
       backgroundColor: context.themeCanvas(Colors.white),
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final showLeftPanel = constraints.maxWidth >= Responsive.mobileMax;
           final double horizontalPadding = Responsive.getSpacing(
             context,
             mobile: 24,
@@ -105,7 +105,8 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                 child: Stack(
                   children: [
                     // ── BACKGROUND ─────────────────────────────────────────
-                    const Positioned.fill(child: WebAuthBackground()),
+                    if (showLeftPanel)
+                      const Positioned.fill(child: WebAuthBackground()),
 
                     // ── CONTENT ────────────────────────────────────────────
                     Center(
@@ -117,7 +118,7 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // LEFT PANEL (shared widget)
-                            if (constraints.maxWidth >= 900)
+                            if (showLeftPanel)
                               WebAuthLeftPanel(
                                 eyebrow: AppConstants.forgotWebEyebrow,
                                 headline: AppConstants.forgotWebHeadline,
@@ -152,7 +153,7 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                                           Text(
                                             AppConstants.forgotWebRightTitle,
                                             style: GoogleFonts.inter(
-                                              fontSize: 32,
+                                              fontSize: showLeftPanel ? 32 : 28,
                                               fontWeight: FontWeight.w800,
                                               color: context.themeForeground(
                                                 const Color(0xFF0F172A),
@@ -195,7 +196,9 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                                               textAlign: TextAlign.start,
                                               style: GoogleFonts.inter(
                                                 fontSize: 13,
-                                                color: const Color(0xFFDC2626),
+                                                color: context.themeForeground(
+                                                  const Color(0xFFDC2626),
+                                                ),
                                                 height: 1.5,
                                               ),
                                             ),
@@ -249,10 +252,10 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
 
                                           // Back link
                                           Center(
-                                            child: PointerGestureDetector(
-                                              onTap: widget.onBack,
-                                              child: RichText(
-                                                text: TextSpan(
+                                            child: TextButton(
+                                              onPressed: widget.onBack,
+                                              child: Text.rich(
+                                                TextSpan(
                                                   style: GoogleFonts.inter(
                                                     fontSize: 13,
                                                     color: context
@@ -271,14 +274,20 @@ class _ForgotPasswordScreenWebState extends State<ForgotPasswordScreenWeb> {
                                                       text: AppConstants
                                                           .forgotWebBackLink,
                                                       style: GoogleFonts.inter(
-                                                        color: AppColors
-                                                            .webLoginButton,
+                                                        color: context
+                                                            .themeForeground(
+                                                              AppColors
+                                                                  .webLoginButton,
+                                                            ),
+                                                        decoration:
+                                                            TextDecoration.underline,
                                                         fontWeight:
                                                             FontWeight.w600,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
+                                                textAlign: TextAlign.center,
                                               ),
                                             ),
                                           ),

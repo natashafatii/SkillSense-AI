@@ -3,12 +3,18 @@ import 'package:flutter/material.dart';
 
 import '../../../models/application.dart';
 import '../../../widgets/candidate_button_style.dart';
+import '../candidate_interview_booking_screen.dart';
 
 /// Candidate-facing progress follows the application's current workflow stage.
 /// Screening recommendations can predate a recruiter's decision.
 class CandidateApplicationSummary extends StatelessWidget {
   final Application application;
-  const CandidateApplicationSummary({super.key, required this.application});
+  final VoidCallback? onBookingClosed;
+  const CandidateApplicationSummary({
+    super.key,
+    required this.application,
+    this.onBookingClosed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +102,25 @@ class CandidateApplicationSummary extends StatelessWidget {
             spacing: 12,
             runSpacing: 12,
             children: [
+              if (app.hasBookingInvitation)
+                FilledButton.icon(
+                  style: CandidateButtonStyle.primaryColors(
+                    FilledButton.styleFrom(),
+                  ),
+                  onPressed: () async {
+                    await Navigator.of(context).pushNamed(
+                      CandidateInterviewBookingScreen.route,
+                      arguments: app.id,
+                    );
+                    if (context.mounted) onBookingClosed?.call();
+                  },
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: Text(
+                    app.status == ApplicationStatus.screened
+                        ? 'Book interview'
+                        : 'View booking',
+                  ),
+                ),
               if ({
                 ApplicationStatus.scheduled,
                 ApplicationStatus.inProgress,

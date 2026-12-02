@@ -3,6 +3,7 @@ import '../models/api_contract.dart';
 import '../models/application.dart';
 import '../models/interview.dart';
 import '../models/interview_analysis_contract.dart';
+import '../models/job.dart';
 import '../models/paginated_response.dart';
 import '../models/recruitment_evidence.dart';
 import 'api_client.dart';
@@ -185,6 +186,21 @@ class RecruitmentWorkflowService {
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }
+  }
+
+  Future<List<Job>> jobs({CancelToken? cancelToken}) async {
+    final jobs = <Job>[];
+    for (var page = 1; page <= 100; page++) {
+      final data = await request(
+        '/jobs/',
+        query: {'page': page},
+        cancelToken: cancelToken,
+      );
+      final result = PaginatedResponse.fromJson(data, Job.fromJson);
+      jobs.addAll(result.results);
+      if (!result.hasNext) return jobs;
+    }
+    throw StateError('Job pagination did not finish.');
   }
 
   Future<List<RecruiterInterview>> interviews({

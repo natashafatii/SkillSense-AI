@@ -97,6 +97,7 @@ class _SetNewPasswordScreenWebState extends State<SetNewPasswordScreenWeb> {
       backgroundColor: context.themeCanvas(Colors.white),
       body: LayoutBuilder(
         builder: (context, constraints) {
+          final showLeftPanel = constraints.maxWidth >= Responsive.mobileMax;
           final double horizontalPadding = Responsive.getSpacing(
             context,
             mobile: 24,
@@ -110,7 +111,8 @@ class _SetNewPasswordScreenWebState extends State<SetNewPasswordScreenWeb> {
               child: IntrinsicHeight(
                 child: Stack(
                   children: [
-                    Positioned.fill(child: const WebAuthBackground()),
+                    if (showLeftPanel)
+                      const Positioned.fill(child: WebAuthBackground()),
                     Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
@@ -120,7 +122,7 @@ class _SetNewPasswordScreenWebState extends State<SetNewPasswordScreenWeb> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // LEFT PANEL
-                            if (constraints.maxWidth >= 900)
+                            if (showLeftPanel)
                               WebAuthLeftPanel(
                                 eyebrow: AppConstants.setPasswordWebEyebrow,
                                 headline: AppConstants.setPasswordWebHeadline,
@@ -377,8 +379,11 @@ class _SetNewPasswordScreenWebState extends State<SetNewPasswordScreenWeb> {
                                                       text:
                                                           'Ignore the email — nothing changed',
                                                       style: GoogleFonts.inter(
-                                                        color: AppColors
-                                                            .webLoginButton,
+                                                        color: context
+                                                            .themeForeground(
+                                                              AppColors
+                                                                  .webLoginButton,
+                                                            ),
                                                         fontWeight:
                                                             FontWeight.w600,
                                                       ),

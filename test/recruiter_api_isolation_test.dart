@@ -13,11 +13,14 @@ import 'package:skillsense_ai/screens/hr/interview_review_screen.dart';
 import 'package:skillsense_ai/screens/hr/hr_pipeline_screen.dart';
 import 'package:skillsense_ai/screens/hr/job_listings_screen.dart';
 import 'package:skillsense_ai/screens/hr/live_monitor_screen.dart';
+import 'package:skillsense_ai/screens/hr/recruiter_billing_screen.dart';
 import 'package:skillsense_ai/screens/hr/recruiter_profile_screen.dart';
 import 'package:skillsense_ai/services/api_client.dart';
 import 'package:skillsense_ai/services/auth_service.dart';
+import 'package:skillsense_ai/services/profile_service.dart';
 import 'package:skillsense_ai/widgets/recruiter_scaffold.dart';
 import 'package:skillsense_ai/widgets/recruiter_side_nav.dart';
+import 'package:skillsense_ai/widgets/workspace_rail_layout.dart';
 
 void main() {
   setUp(() {
@@ -32,6 +35,44 @@ void main() {
     ApiClient.reset();
     AuthService.currentUserNotifier.value = null;
   });
+
+  test(
+    'removing a recruiter photo keeps the avatar empty after reload',
+    () async {
+      addTearDown(ProfileService.clearCache);
+      final client = await ApiClient.getInstance();
+      String? photo = 'https://example.test/photo.png';
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            expect(request.path, '/recruiters/profile/');
+            if (request.method == 'PATCH') {
+              expect(request.data, {'profile_image': null});
+              photo = null;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 200,
+                data: {
+                  'user': {'profile_image_url': photo},
+                  'company_logo': 'https://example.test/logo.png',
+                },
+              ),
+            );
+          },
+        ),
+      );
+
+      final avatar = ProfileService.recruiterProfileImageUrlNotifier;
+      await ProfileService.getRecruiterSettings();
+      expect(avatar.value, photo);
+      await ProfileService.patchRecruiterSettings({'profile_image': null});
+      expect(avatar.value, isNull);
+      await ProfileService.getRecruiterSettings();
+      expect(avatar.value, isNull);
+    },
+  );
 
   testWidgets('Create Role blocks publishing a zero-question draft', (
     tester,
@@ -87,6 +128,55 @@ void main() {
     await tester.tap(publish);
     await tester.pumpAndSettle();
     expect(requests, ['/jobs/']);
+  });
+
+  testWidgets('mobile Create Role saves and restores an unfinished draft', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Widget app() => MaterialApp(
+      theme: ThemeData.dark(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: const TextScaler.linear(1.3)),
+        child: child!,
+      ),
+      home: const CreateRoleScreen(),
+    );
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    final draft = find.byKey(const Key('create-role-save-draft'));
+    expect(draft.hitTestable(), findsOneWidget);
+    expect(find.text('Preview').hitTestable(), findsOneWidget);
+    expect(find.text('Publish role').hitTestable(), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Senior Django Developer',
+    );
+    await tester.tap(draft);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Draft saved'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      jsonDecode(prefs.getString('create_role_draft_owner%40example.com')!),
+      containsPair('title', 'Senior Django Developer'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'Senior Django Developer',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('suggested skill chips fit fractional widths and scaled text', (
@@ -238,7 +328,113 @@ void main() {
     },
   );
 
-  testWidgets('direct Create Role route makes no dashboard API requests', (
+  testWidgets('Billing and Analytics keep the shared rail and mobile dock', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    AuthService.currentUserNotifier.value = {
+      'email': 'workspace-nav@example.test',
+    };
+    final client = await ApiClient.getInstance();
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) => handler.resolve(
+          Response(
+            requestOptions: request,
+            statusCode: 200,
+            data: const {'available': 0, 'reserved': 0},
+          ),
+        ),
+      ),
+    );
+    const billing = RecruiterBillingScreen.route;
+    const analytics = '/recruiter/analytics';
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        home: const RecruiterScaffold(
+          currentRoute: '/recruiter/command-deck',
+          body: SizedBox.expand(),
+        ),
+        routes: {
+          billing: (_) => const RecruiterScaffold(
+            currentRoute: billing,
+            body: RecruiterBillingScreen(),
+          ),
+          analytics: (_) => RecruiterScaffold(
+            currentRoute: analytics,
+            body: AnalyticsScreen(
+              loadOverview: () async => const RecruiterAnalyticsRecords(
+                jobs: [],
+                applications: [],
+                interviews: [],
+              ),
+            ),
+          ),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final rail = find.byType(WorkspaceRailLayout);
+    final canvas = find.byKey(const Key('recruiter-main-canvas'));
+    navigator.currentState!.pushNamed(billing);
+    await tester.pumpAndSettle();
+    expect(tester.widget<WorkspaceRailLayout>(rail).expanded, isFalse);
+    expect(tester.getTopLeft(canvas).dx, WorkspaceRailLayout.collapsedWidth);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    Future<void> tapKey(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('recruiter-collapse');
+    await tapKey('recruiter-section-1');
+    await tapKey('recruiter-section-3');
+    final expandedInset = tester.getTopLeft(canvas).dx;
+    final sectionHeader = find.text('INTELLIGENCE & WORKSPACE');
+    final headerStyle = tester.widget<Text>(sectionHeader).style;
+    for (final (key, route) in [
+      ('billing', billing),
+      ('analytics', analytics),
+    ]) {
+      await tapKey('recruiter-$key');
+      expect(
+        tester
+            .widget<RecruiterSideNav>(find.byType(RecruiterSideNav))
+            .currentRoute,
+        route,
+      );
+      expect(tester.widget<WorkspaceRailLayout>(rail).expanded, isTrue);
+      expect(tester.getTopLeft(canvas).dx, expandedInset);
+      expect(tester.widget<Text>(sectionHeader).style, headerStyle);
+      expect(find.byKey(const Key('recruiter-pipeline')), findsOneWidget);
+    }
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    final dock = find.byKey(const Key('recruiter-mobile-main-nav'));
+    final analyticsDock = tester.getRect(dock);
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(dock, findsOneWidget);
+    expect(tester.getRect(dock), analyticsDock);
+    for (final label in ['Overview', 'Pipeline', 'Interviews', 'Workspace']) {
+      expect(
+        find.descendant(of: dock, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('direct Create Role route only loads the header credit balance', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -255,12 +451,14 @@ void main() {
             Response(
               requestOptions: request,
               statusCode: 200,
-              data: const {
-                'count': 0,
-                'next': null,
-                'previous': null,
-                'results': <Object>[],
-              },
+              data: request.path == '/billing/demo/'
+                  ? const {'available': 9}
+                  : const {
+                      'count': 0,
+                      'next': null,
+                      'previous': null,
+                      'results': <Object>[],
+                    },
             ),
           );
         },
@@ -287,7 +485,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(CreateRoleScreen), findsOneWidget);
-    expect(requests, isEmpty);
+    expect(find.text('9 credits'), findsOneWidget);
+    expect(requests, ['/billing/demo/']);
     expect(tester.takeException(), isNull);
   });
 
@@ -484,6 +683,15 @@ void main() {
     expect(find.text('Add company details'), findsOneWidget);
     expect(find.text('Connect your calendar'), findsNothing);
     expect(find.text('Connect'), findsNothing);
+    expect(find.text('Help & Support'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Help & Support')).dx,
+      lessThan(tester.getCenter(find.text('Sign out')).dx),
+    );
+    expect(
+      tester.getCenter(find.text('Help & Support')).dy,
+      closeTo(tester.getCenter(find.text('Sign out')).dy, 1),
+    );
     expect(tester.takeException(), isNull);
   });
 

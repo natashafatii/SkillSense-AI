@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/pre_auth_button_style.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
@@ -414,6 +415,8 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
           );
         }
 
+        final badgeColor = context.themeForeground(_blue);
+
         return Scaffold(
           backgroundColor: context.themeCanvas(Colors.white),
           body: Stack(
@@ -475,18 +478,20 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
                                     vertical: 7,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: _blue.withValues(alpha: 0.12),
+                                    color: context.isDarkTheme
+                                        ? context.themeSurface(Colors.white)
+                                        : _blue.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
-                                      color: _blue.withValues(alpha: 0.35),
+                                      color: badgeColor.withValues(alpha: 0.35),
                                     ),
                                   ),
                                   child: Wrap(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.business_center_rounded,
                                         size: 14,
-                                        color: _blue,
+                                        color: badgeColor,
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
@@ -494,7 +499,7 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
                                         style: GoogleFonts.publicSans(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: _blue,
+                                          color: badgeColor,
                                         ),
                                       ),
                                     ],
@@ -962,7 +967,9 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
                                         text: 'Terms of Service',
                                         style: GoogleFonts.publicSans(
                                           fontSize: 12,
-                                          color: PreAuthButtonStyle.blue,
+                                          color: context.themeForeground(
+                                            PreAuthButtonStyle.blue,
+                                          ),
                                           fontWeight: FontWeight.w700,
                                           decoration: TextDecoration.underline,
                                         ),
@@ -1009,12 +1016,15 @@ class _HrRegisterScreenState extends State<HrRegisterScreen> {
                                         style: GoogleFonts.publicSans(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
-                                          color: PreAuthButtonStyle.blue,
+                                          color: context.themeForeground(
+                                            PreAuthButtonStyle.blue,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
+                                const Center(child: SupportEmailButton()),
                                 const SizedBox(height: 10),
                               ],
                             ),

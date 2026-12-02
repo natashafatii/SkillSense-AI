@@ -25,7 +25,7 @@ import '../../widgets/question_preparation_panel.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import 'recruitment_review_screen.dart';
-import 'schedule_interview_screen.dart';
+import 'recruiter_question_review_screen.dart';
 
 part 'candidate_report_content.dart';
 part 'candidate_report_workspace.dart';
@@ -441,11 +441,9 @@ class _CandidateReportScreenState extends State<CandidateReportScreen> {
   }
 
   Future<void> _schedule(Application app) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ScheduleInterviewScreen(jobId: app.job, applicationId: app.id),
-      ),
+    await Navigator.of(context).pushNamed(
+      RecruiterQuestionReviewScreen.route,
+      arguments: {'jobId': app.job, 'applicationId': app.id},
     );
     if (mounted && _applicationId == app.id) _load(refreshCandidates: true);
   }

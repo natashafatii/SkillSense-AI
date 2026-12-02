@@ -252,58 +252,30 @@ extension _RankingsView on _RankingsScreenState {
           );
   }
 
-  Widget _jobPicker(double width) => Semantics(
-    button: true,
-    label: 'Choose job',
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: _jobs.isEmpty ? null : _showJobPicker,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          key: _jobPickerAnchor,
-          width: width,
-          constraints: const BoxConstraints(minHeight: 50),
-          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
-          decoration: _card(radius: 10, border: _jobPickerOpen ? _blue : null),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: _tint,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.work_outline, size: 19, color: _blue),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _label(
-                      'Job, ${_jobs.where((job) => job.status == JobStatus.active).length} open',
-                      color: _muted,
-                      type: AppType.caption,
-                    ),
-                    Text(
-                      _job?.title ?? 'Choose a job',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _text(AppType.h4),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Icon(Icons.keyboard_arrow_down, size: 16, color: _muted),
-            ],
-          ),
-        ),
+  Widget _jobPicker(double width) {
+    final awaiting = _ranked
+        .where((row) => _decisionKey(row) == 'pending')
+        .length;
+    return SizedBox(
+      width: width,
+      child: RecruiterPicker.job(
+        openCount: _jobs.where((job) => job.status == JobStatus.active).length,
+        footer: 'Choose a job to view its applicants.',
+        options: [
+          for (final job in _jobs)
+            RecruiterPickerOption.job(
+              job,
+              applicantCount: job.id == _jobId ? _cohort.length : null,
+              trailing: job.id == _jobId && awaiting > 0
+                  ? '$awaiting to review'
+                  : null,
+            ),
+        ],
+        selected: _jobId,
+        onSelected: _loadCohort,
       ),
-    ),
-  );
+    );
+  }
 
   Widget _stats(double width) {
     final ranked = _ranked;

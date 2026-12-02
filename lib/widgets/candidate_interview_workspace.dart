@@ -389,8 +389,6 @@ class _CandidateInterviewWorkspaceState
   Widget _connectionNotice(BuildContext context) {
     final interrupted = lifecycle.state == InterviewLifecycleState.interrupted;
     final unavailable = lifecycle.state == InterviewLifecycleState.unavailable;
-    final videoIssue =
-        _live && publisher.needsAttention && lifecycle.videoRequired;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -423,8 +421,6 @@ class _CandidateInterviewWorkspaceState
                             : 'This session can no longer be joined'
                       : unavailable
                       ? 'Audio needs your attention'
-                      : videoIssue
-                      ? 'Video connection needs attention'
                       : _live
                       ? 'You’re connected'
                       : 'Settle in before you begin',
@@ -441,8 +437,6 @@ class _CandidateInterviewWorkspaceState
                             : 'This session can no longer be joined. Refresh status or contact your recruiter.'
                       : unavailable
                       ? 'We couldn’t connect your audio. Check your microphone and try joining again.'
-                      : videoIssue
-                      ? publisher.notice
                       : _live
                       ? 'Keep this tab open and your camera in position during the conversation.'
                       : _liveMonitorAvailable

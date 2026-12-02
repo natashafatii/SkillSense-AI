@@ -145,6 +145,10 @@ test/goldens/*
 !test/candidate_job_card_test.dart
 !test/candidate_job_detail_refresh_test.dart
 !test/candidate_interview_picker_test.dart
+!test/candidate_self_booking_test.dart
+!test/recruiter_calendar_screen_test.dart
+!test/recruiter_credit_scope_test.dart
+!test/recruiter_billing_screen_test.dart
 !test/candidate_report_workspace_test.dart
 !test/command_deck_loading_test.dart
 !test/compact_screening_verification_test.dart
@@ -177,6 +181,7 @@ test/goldens/*
 !test/recruiter_api_isolation_test.dart
 !test/recruiter_notifications_navigation_check_test.dart
 !test/recruiter_notifications_test.dart
+!test/recruiter_question_review_screen_test.dart
 !test/recruitment_review_widget_test.dart
 !test/recruitment_workflow_contract_test.dart
 !test/schedule_reference_qa_test.dart
@@ -186,3 +191,9 @@ test/goldens/*
 !test/web_console_regressions_test.dart
 
 !test/interview_workspace_test.dart
+!test/support_actions_test.dart
+!test/session_background_web_test.dart
+
+# Local design prototypes and preview exports
+/design/*-preview.png
+/design/*-prototype.html

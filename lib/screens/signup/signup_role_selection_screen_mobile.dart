@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/widgets/pre_auth_button_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -310,6 +311,7 @@ class SignupRoleSelectionScreenMobile extends StatelessWidget {
                             ),
                           ),
                         ),
+                        const Center(child: SupportEmailButton()),
                         SafeArea(top: false, child: const SizedBox(height: 8)),
                       ],
                     ),

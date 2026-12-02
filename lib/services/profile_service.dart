@@ -25,10 +25,14 @@ class ProfileService {
   static String? recruiterProfileImageUrlFrom(Map<String, dynamic> profile) {
     final user = profile['user'];
     final nested = user is Map ? user : const <String, dynamic>{};
+    // The recruiter profile API returns null here when the personal photo is removed.
+    if (nested.containsKey('profile_image_url')) {
+      final url = nested['profile_image_url'];
+      return url is String && url.trim().isNotEmpty ? url.trim() : null;
+    }
     for (final candidate in [
       profile['profile_image'],
       nested['profile_image'],
-      nested['profile_image_url'],
       profile['profile_image_url'],
       nested['avatar_url'],
       profile['avatar_url'],

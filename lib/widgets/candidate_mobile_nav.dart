@@ -35,6 +35,7 @@ class _CandidateMobileNavState extends State<CandidateMobileNav> {
     (
       'Interview Hub',
       [
+        ('Book interview', '/candidate/interview-booking'),
         ('Interview lobby', '/candidate/interview-lobby'),
         ('Feedback', '/candidate/feedback-report'),
       ],

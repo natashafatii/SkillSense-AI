@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import '../../widgets/pre_auth_button_style.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
@@ -631,6 +632,7 @@ class LoginScreenWeb extends StatelessWidget {
                                                         text: AppConstants
                                                             .loginWebCreateAccountLink,
                                                         style: GoogleFonts.inter(
+                                                          fontSize: 15,
                                                           color: _accentColor,
                                                           fontWeight:
                                                               FontWeight.w600,
@@ -641,6 +643,10 @@ class LoginScreenWeb extends StatelessWidget {
                                                 ),
                                               ),
                                             ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          const Center(
+                                            child: SupportEmailButton(),
                                           ),
                                         ],
                                       ),

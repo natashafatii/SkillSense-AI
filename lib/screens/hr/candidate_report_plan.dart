@@ -38,8 +38,9 @@ class _DraftPlan extends StatelessWidget {
             'READY' when draft?.frozenAt != null =>
               'This question set is locked.',
             'READY' when draft?.approvedAt != null =>
-              'The draft is approved for scheduling.',
-            'READY' => 'Review and approve the draft before scheduling.',
+              'The candidate can now book their interview.',
+            'READY' =>
+              'Review and approve the draft to invite the candidate to book.',
             _ =>
               busy
                   ? 'Loading interview questions…'

@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/candidate_button_style.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
@@ -746,6 +747,7 @@ class CandidateRegisterScreenWeb extends StatelessWidget {
                                               ),
                                             ),
                                           ),
+                                          const Center(child: SupportEmailButton()),
                                         ],
                                       ),
                                     ),

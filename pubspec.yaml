@@ -45,6 +45,7 @@ dependencies:
   image_picker: ^1.2.2
   shared_preferences: ^2.5.5
   url_launcher: ^6.3.2
+  package_info_plus: ^9.0.1
   video_player: ^2.10.1
   http: ^1.6.0
   http_parser: ^4.1.2
@@ -96,6 +97,9 @@ flutter:
     - assets/images/logo.svg
     - assets/icons/
   fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk.ttf

@@ -513,7 +513,7 @@ class _ApplicationProgress extends StatelessWidget {
                 : onSchedule != null
                 ? OutlinedButton(
                     onPressed: onSchedule,
-                    child: const Text('Schedule interview'),
+                    child: const Text('Review questions'),
                   )
                 : null,
           ),

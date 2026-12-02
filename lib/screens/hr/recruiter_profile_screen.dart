@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import '../../services/session_scope.dart';
 import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
@@ -1854,20 +1855,9 @@ class _RecruiterProfileScreenState extends State<RecruiterProfileScreen> {
         ),
       ),
       const SizedBox(height: 14),
-      OutlinedButton.icon(
-        key: const Key('recruiter-profile-sign-out'),
-        onPressed: _signingOut || _deletingAccount ? null : _signOut,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: c.text,
-          backgroundColor: c.surface,
-          side: BorderSide(color: c.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          minimumSize: const Size(0, 48),
-        ),
-        icon: const Icon(Icons.logout_outlined, size: 18),
-        label: const Text('Sign out'),
+      ProfileSupportActions(
+        signOutKey: const Key('recruiter-profile-sign-out'),
+        onSignOut: _signingOut || _deletingAccount ? null : _signOut,
       ),
     ],
   );

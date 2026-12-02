@@ -615,11 +615,29 @@ class AuthServiceWeb
       throw Exception('Clerk SignUp service is unavailable.');
     }
 
-    final signUp = await client.signUp!
-        .attemptEmailAddressVerification(
-          buildAttemptEmailVerificationParams(code),
-        )
-        .toDart;
+    final ClerkSignUp signUp;
+    try {
+      signUp = await client.signUp!
+          .attemptEmailAddressVerification(
+            buildAttemptEmailVerificationParams(code),
+          )
+          .toDart;
+    } catch (error) {
+      String? errorCode;
+      try {
+        final value = error as JSAny;
+        if (value.isA<JSObject>()) {
+          final errors = (value as ClerkApiError).errors?.toDart;
+          if (errors != null && errors.isNotEmpty) {
+            errorCode = readStringProperty(errors.first, 'code');
+          }
+        }
+      } on TypeError {
+        // Non-Clerk errors are handled by the caller.
+      }
+      if (errorCode != null) throw Exception(errorCode);
+      rethrow;
+    }
 
     if (signUp.status == 'complete') {
       final sessionId = signUp.createdSessionId;

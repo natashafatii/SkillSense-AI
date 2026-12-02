@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
 import '../../widgets/theme_switcher.dart';
@@ -748,34 +749,6 @@ class _CandidateProfileSettingsScreenState
     );
     if (confirmed == true && mounted) await _signOut();
   }
-
-  Widget _signOutButton(_Colors c, {required bool mobile}) => SizedBox(
-    width: double.infinity,
-    height: 48,
-    child: OutlinedButton(
-      key: Key(mobile ? 'candidate-mobile-sign-out' : 'candidate-web-sign-out'),
-      onPressed: _signingOut ? null : _confirmSignOut,
-      style: _outlineStyle(c).copyWith(
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 18),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Sign out',
-              style: _profileText(AppType.button, c.text2),
-            ),
-          ),
-          Icon(Icons.logout, size: 18, color: c.text2),
-        ],
-      ),
-    ),
-  );
 
   bool _isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -1881,7 +1854,10 @@ class _CandidateProfileSettingsScreenState
         ),
       ),
       const SizedBox(height: 14),
-      _signOutButton(c, mobile: mobile),
+      ProfileSupportActions(
+        signOutKey: Key(mobile ? 'candidate-mobile-sign-out' : 'candidate-web-sign-out'),
+        onSignOut: _signingOut ? null : _confirmSignOut,
+      ),
     ],
   );
 

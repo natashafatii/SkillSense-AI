@@ -74,8 +74,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
-    if (_initialLoadStarted ||
-        _route?.isCurrent != true) {
+    if (_initialLoadStarted || _route?.isCurrent != true) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -203,7 +202,8 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
         await AuthService.signOut(context);
         return;
       }
-      if (silent && _sessions.isNotEmpty &&
+      if (silent &&
+          _sessions.isNotEmpty &&
           ![403, 404].contains(error.response?.statusCode)) {
         return; // A discovery failure does not close an authorized player.
       }
@@ -350,7 +350,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
                 key: const Key('live-monitor-view-schedule'),
                 onPressed: () => Navigator.of(
                   context,
-                ).pushNamed('/recruiter/schedule-interview'),
+                ).pushNamed('/recruiter/interview-calendar'),
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.symmetric(horizontal: mobile ? 22 : 26),
                   shape: RoundedRectangleBorder(
@@ -358,7 +358,7 @@ class _LiveMonitorScreenState extends State<LiveMonitorScreen> {
                   ),
                 ),
                 child: Text(
-                  'View schedule',
+                  'View calendar',
                   style: AppType.button.style(context, color: Colors.white),
                 ),
               ),

@@ -55,7 +55,12 @@ class NotificationRow extends StatelessWidget {
     final icon = switch (item.event) {
       NotificationEvent.applicationReceived ||
       NotificationEvent.applicationStatusChanged => Icons.work_outline_rounded,
-      NotificationEvent.interviewScheduled => Icons.event_outlined,
+      NotificationEvent.interviewScheduled ||
+      NotificationEvent.interviewBookingOpen ||
+      NotificationEvent.interviewRescheduleRequested ||
+      NotificationEvent.interviewCanceled ||
+      NotificationEvent.interviewTimeRequested ||
+      NotificationEvent.interviewTimeDeclined => Icons.event_outlined,
       NotificationEvent.questionReviewReady => Icons.fact_check_outlined,
       NotificationEvent.evaluationReady ||
       NotificationEvent.evaluationFailed => Icons.assignment_outlined,

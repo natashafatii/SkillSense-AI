@@ -6,6 +6,7 @@ import '../../widgets/mobile_edge_shadow_wrapper.dart';
 import '../../widgets/candidate_mobile_nav.dart';
 import '../../widgets/candidate_button_style.dart';
 import 'package:flutter/material.dart';
+import 'candidate_interview_booking_screen.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import '../../constants/app_colors.dart';
 import '../../models/application.dart';
@@ -194,6 +195,19 @@ class _CandidateApplicationsScreenState
           spacing: 8,
           runSpacing: 8,
           children: [
+            if (_applications.any(
+              (item) => item.status == ApplicationStatus.screened,
+            ))
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await Navigator.of(
+                    context,
+                  ).pushNamed(CandidateInterviewBookingScreen.route);
+                  if (mounted) await _load(page: _page);
+                },
+                icon: const Icon(Icons.event_available_outlined),
+                label: const Text('Interview booking'),
+              ),
             _buildFilterPill(
               'Active $_activeCount',
               'active',

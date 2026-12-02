@@ -114,6 +114,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('44%'), findsOneWidget);
+    expect(find.text('Help & Support'), findsNothing);
 
     navigator.currentState!.push<void>(
       MaterialPageRoute(builder: (_) => const CandidateProfileSettingsScreen()),
@@ -121,6 +122,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('44%'), findsNWidgets(2));
     expect(find.text('43%'), findsNothing);
+    expect(find.text('Help & Support'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Help & Support')).dx,
+      lessThan(tester.getCenter(find.text('Sign out')).dx),
+    );
+    expect(
+      tester.getCenter(find.text('Help & Support')).dy,
+      closeTo(tester.getCenter(find.text('Sign out')).dy, 1),
+    );
 
     await tester.runAsync(
       () => ProfileService.updateCandidateProfile({'location': 'Lahore'}),

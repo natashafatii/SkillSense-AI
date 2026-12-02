@@ -39,12 +39,14 @@ const recruiterSections = <RecruiterSection>[
     RecruiterDestination('Candidate report', '/recruiter/candidate-report'),
   ]),
   RecruiterSection('INTERVIEWS', Icons.radio_button_checked_outlined, [
-    RecruiterDestination('Schedule interview', '/recruiter/schedule-interview'),
+    RecruiterDestination('Review questions', '/recruiter/question-review'),
+    RecruiterDestination('Interview calendar', '/recruiter/interview-calendar'),
     RecruiterDestination('Live monitor', '/recruiter/live-monitor'),
     RecruiterDestination('Interview review', '/recruiter/interview-review'),
   ]),
   RecruiterSection('INTELLIGENCE & WORKSPACE', Icons.diamond_outlined, [
     RecruiterDestination('Analytics', '/recruiter/analytics'),
+    RecruiterDestination('Billing & credits', '/recruiter/billing'),
   ]),
 ];
 
@@ -77,10 +79,12 @@ class _RecruiterSideNavState extends State<RecruiterSideNav> {
     '/recruiter/pipeline': Icons.view_kanban_outlined,
     '/recruiter/rankings': Icons.format_list_numbered_rounded,
     '/recruiter/candidate-report': Icons.person_outline_rounded,
-    '/recruiter/schedule-interview': Icons.calendar_today_outlined,
+    '/recruiter/question-review': Icons.fact_check_outlined,
+    '/recruiter/interview-calendar': Icons.calendar_month_outlined,
     '/recruiter/live-monitor': Icons.videocam_outlined,
     '/recruiter/interview-review': Icons.checklist_rounded,
     '/recruiter/analytics': Icons.bar_chart_rounded,
+    '/recruiter/billing': Icons.account_balance_wallet_outlined,
   };
 
   static final Map<String, bool> _expandedByUser = {};
@@ -595,18 +599,17 @@ class _RecruiterSideNavState extends State<RecruiterSideNav> {
                 color: context.themeOutline(_border),
               ),
               const SizedBox(height: 18),
-            ] else
-              ...[
-                const SizedBox(height: 20),
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 14,
-                  endIndent: 14,
-                  color: context.themeOutline(const Color(0xFFCBD5E1)),
-                ),
-                const SizedBox(height: 18),
-              ],
+            ] else ...[
+              const SizedBox(height: 20),
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 14,
+                endIndent: 14,
+                color: context.themeOutline(const Color(0xFFCBD5E1)),
+              ),
+              const SizedBox(height: 18),
+            ],
             Expanded(
               child: ScrollConfiguration(
                 behavior: ScrollConfiguration.of(

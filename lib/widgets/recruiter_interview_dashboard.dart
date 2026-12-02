@@ -889,22 +889,57 @@ class _RecruiterInterviewDashboardState
     final average = scores.isEmpty
         ? null
         : scores.reduce((a, b) => a + b) / scores.length;
-    final list = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (answers.isEmpty)
-          _row(const Text('No interview questions available.')),
-        for (final answer in answers)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: viewportHeight == null || answers.isEmpty
-                  ? 54
-                  : ((viewportHeight - 70) / answers.length).clamp(54.0, 100.0),
+    Widget answerList({Duration? position}) {
+      _EvidenceAnswer? active;
+      for (final answer in answers) {
+        final start = answer.timestamp;
+        if (position != null &&
+            start != null &&
+            answer.callId == _recording?.callId &&
+            start <= position &&
+            (active == null || start > active.timestamp!)) {
+          active = answer;
+        }
+      }
+      return Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.compactScreening ? 0 : 10,
+          vertical: widget.compactScreening ? 0 : 8,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 2,
+          children: [
+            if (answers.isEmpty)
+              _row(const Text('No interview questions available.')),
+            for (final answer in answers)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: viewportHeight == null || answers.isEmpty
+                      ? 54
+                      : ((viewportHeight - 70) / answers.length).clamp(
+                          54.0,
+                          100.0,
+                        ),
+                ),
+                child: _answerRow(answer, selected: identical(active, answer)),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final player = _player;
+    final list = player == null
+        ? answerList()
+        : ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: player,
+            builder: (_, value, _) => answerList(
+              position: value.isInitialized && !value.hasError
+                  ? value.position
+                  : null,
             ),
-            child: _answerRow(answer),
-          ),
-      ],
-    );
+          );
     return _section(
       'Answers',
       trailing: Text(
@@ -938,63 +973,80 @@ class _RecruiterInterviewDashboardState
     );
   }
 
-  Widget _answerRow(_EvidenceAnswer answer) {
+  Widget _answerRow(_EvidenceAnswer answer, {required bool selected}) {
     final canSeek = _canSeek(answer) || _canOpenAt(answer);
-    return InkWell(
-      onTap: canSeek
-          ? () {
-              if (_canOpenAt(answer)) {
-                unawaited(_openRecording(position: answer.timestamp));
-              } else if (_canSeek(answer)) {
-                final player = _player!;
-                setState(() => _showRecording = true);
-                unawaited(
-                  _controlRecording(
-                    player,
-                    () => player.seekTo(answer.timestamp!),
-                  ),
-                );
+    final radius = BorderRadius.circular(10);
+    return Material(
+      type: selected ? MaterialType.canvas : MaterialType.transparency,
+      color: selected ? context.themeSurface(const Color(0xFFEAF0FF)) : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: selected
+            ? BorderSide(color: context.themeOutline(const Color(0xFFCFDCFA)))
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: canSeek
+            ? () {
+                if (_canOpenAt(answer)) {
+                  unawaited(_openRecording(position: answer.timestamp));
+                } else if (_canSeek(answer)) {
+                  final player = _player!;
+                  setState(() => _showRecording = true);
+                  unawaited(
+                    _controlRecording(
+                      player,
+                      () => player.seekTo(answer.timestamp!),
+                    ),
+                  );
+                }
               }
-            }
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: Row(
-          children: [
-            ReviewQuestionBadge(category: answer.category),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                answer.text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  answer.score?.toStringAsFixed(1) ?? '—',
-                  style: AppType.numeric.style(
-                    context,
-                    color: context.themeForeground(
-                      reviewAnswerScoreColor(answer.score),
-                    ),
-                    weight: FontWeight.w600,
-                  ),
+            : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.compactScreening ? 20 : 10,
+            vertical: 8,
+          ),
+          child: Row(
+            children: [
+              ReviewQuestionBadge(category: answer.category),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  answer.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (answer.timestamp != null)
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
                   Text(
-                    _clock(answer.timestamp!),
-                    style: AppType.caption.style(
+                    answer.score?.toStringAsFixed(1) ?? '—',
+                    style: AppType.numeric.style(
                       context,
-                      color: context.themeForeground(canSeek ? _blue : _muted),
+                      color: context.themeForeground(
+                        reviewAnswerScoreColor(answer.score),
+                      ),
+                      weight: FontWeight.w600,
                     ),
                   ),
-              ],
-            ),
-          ],
+                  if (answer.timestamp != null)
+                    Text(
+                      _clock(answer.timestamp!),
+                      style: AppType.caption.style(
+                        context,
+                        color: context.themeForeground(
+                          canSeek ? _blue : _muted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

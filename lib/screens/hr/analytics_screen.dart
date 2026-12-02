@@ -255,14 +255,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(
-              height: 58,
-              child: RecruiterTopBar(
-                pageTitle: 'Analytics',
-                breadcrumbSegments: ['Analytics'],
-                mobileBreakpoint: 900,
-              ),
-            ),
+            const RecruiterTopBar(pageTitle: 'Analytics'),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())

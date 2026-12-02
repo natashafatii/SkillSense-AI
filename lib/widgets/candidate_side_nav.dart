@@ -90,7 +90,7 @@ class _CandidateSideNavState extends State<CandidateSideNav>
       }
     }
     final openSections = _sectionsByUser[_preferenceKey] ?? {activeIdx};
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < _destinations.length; i++) {
       _accordionExpanded[i] = openSections.contains(i);
     }
   }
@@ -123,10 +123,10 @@ class _CandidateSideNavState extends State<CandidateSideNav>
           final sections = storedSections
               .map(int.tryParse)
               .whereType<int>()
-              .where((index) => index >= 0 && index < 5)
+              .where((index) => index >= 0 && index < _destinations.length)
               .toSet();
           _sectionsByUser[key] = sections;
-          for (int i = 0; i < 5; i++) {
+          for (int i = 0; i < _destinations.length; i++) {
             _accordionExpanded[i] = sections.contains(i);
           }
         }
@@ -145,7 +145,7 @@ class _CandidateSideNavState extends State<CandidateSideNav>
     final key = _preferenceKey;
     _changedPreferences.add(key);
     final sections = <int>{
-      for (int i = 0; i < 5; i++)
+      for (int i = 0; i < _destinations.length; i++)
         if (_accordionExpanded[i] ?? false) i,
     };
     final expanded = _isExpanded;
@@ -238,6 +238,7 @@ class _CandidateSideNavState extends State<CandidateSideNav>
     '/candidate/interviews': Icons.history_rounded,
     '/candidate/feedback-report': Icons.chat_outlined,
     '/candidate/resumes': Icons.file_upload_outlined,
+    '/candidate/interview-booking': Icons.event_available_outlined,
   };
 
   final List<Map<String, dynamic>> _destinations = [
@@ -281,11 +282,15 @@ class _CandidateSideNavState extends State<CandidateSideNav>
       'icon': Icons.radio_button_checked_rounded,
       'primaryRoute': '/candidate/interview-lobby',
       'childRoutes': [
+        '/candidate/interview-booking',
         '/candidate/interview-lobby',
         '/candidate/feedback-report',
       ],
-      'isChildScreen': (String route) => route == '/candidate/feedback-report',
+      'isChildScreen': (String route) =>
+          route == '/candidate/interview-booking' ||
+          route == '/candidate/feedback-report',
       'subItems': [
+        {'label': 'Book interview', 'route': '/candidate/interview-booking'},
         {'label': 'Interview lobby', 'route': '/candidate/interview-lobby'},
         {'label': 'Feedback', 'route': '/candidate/feedback-report'},
       ],
@@ -337,8 +342,7 @@ class _CandidateSideNavState extends State<CandidateSideNav>
               padding: EdgeInsets.symmetric(horizontal: _isExpanded ? 10 : 10),
               physics: const BouncingScrollPhysics(),
               children: [
-                // Work Destinations (Index 0 to 3)
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < _destinations.length; i++)
                   _buildDestinationTile(i, tealAccent),
               ],
             ),

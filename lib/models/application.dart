@@ -56,6 +56,7 @@ class Application {
   final Map<String, dynamic>? assessment;
   final List<String> allowedActions;
   final bool eligibleForInterview;
+  final bool hasBookingInvitation;
   final String id;
   final String candidate;
   final String candidateEmail;
@@ -83,6 +84,7 @@ class Application {
     this.assessment,
     this.allowedActions = const [],
     this.eligibleForInterview = false,
+    this.hasBookingInvitation = false,
     required this.id,
     required this.candidate,
     required this.candidateEmail,
@@ -120,6 +122,7 @@ class Application {
       allowedActions:
           (json['allowed_actions'] as List?)?.cast<String>() ?? const [],
       eligibleForInterview: json['eligible_for_interview'] == true,
+      hasBookingInvitation: json['has_booking_invitation'] == true,
       id: json['id'] as String,
       candidate: json['candidate'] as String? ?? '',
       candidateEmail: json['candidate_email'] as String? ?? '',
@@ -171,6 +174,7 @@ class Application {
           (result['allowed_actions'] as List?)?.cast<String>() ??
           allowedActions,
       eligibleForInterview: result['eligible_for_interview'] == true,
+      hasBookingInvitation: result['has_booking_invitation'] == true,
       id: id,
       candidate: candidate,
       candidateEmail: candidateEmail,

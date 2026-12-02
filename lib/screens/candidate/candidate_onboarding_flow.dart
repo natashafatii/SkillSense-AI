@@ -149,7 +149,9 @@ class _CandidateOnboardingFlowState extends State<CandidateOnboardingFlow> {
                           style: GoogleFonts.publicSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: CandidateButtonStyle.deepTeal,
+                            color: context.themeForeground(
+                              CandidateButtonStyle.deepTeal,
+                            ),
                           ),
                         ),
                       ),

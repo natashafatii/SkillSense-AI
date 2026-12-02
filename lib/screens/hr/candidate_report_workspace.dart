@@ -672,7 +672,7 @@ class _ReportWorkspace extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: onManage ?? onSchedule,
                 child: Text(
-                  onManage != null ? 'Manage schedule' : 'Schedule interview',
+                  onManage != null ? 'Manage schedule' : 'Review questions',
                 ),
               ),
             ),

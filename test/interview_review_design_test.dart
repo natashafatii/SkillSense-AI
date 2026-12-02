@@ -195,6 +195,26 @@ class ReviewFixtureService extends RecruitmentWorkflowService {
       commands.add((path, data));
       return {};
     }
+    if (path == '/jobs/') {
+      final firstPage = query?['page'] == 1;
+      return {
+        'count': 2,
+        'next': firstPage ? '/jobs/?page=2' : null,
+        'results': [
+          {
+            'id': firstPage ? 'job-1' : 'job-2',
+            'title': firstPage ? 'Software Engineer' : 'Product Designer',
+            'status': firstPage ? 'ACTIVE' : 'CLOSED',
+            'department': firstPage ? 'Engineering' : 'Design',
+            'recruiter': 'recruiter-1',
+            'description': '',
+            'location': '',
+            'created_at': '2026-11-01T12:00:00Z',
+            'updated_at': '2026-11-01T12:00:00Z',
+          },
+        ],
+      };
+    }
     if (path == '/applications/app-1/') {
       return {
         'id': 'app-1',
@@ -414,6 +434,33 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/interview_review_list.png'),
     );
+    expect(find.text('Job, 1 open'), findsOneWidget);
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('job-search')), 'Design');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Product Designer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Umer Shahzad'), findsNothing);
+    expect(find.text('All · 0'), findsOneWidget);
+    expect(find.text('Needs decision · 0'), findsOneWidget);
+    expect(find.text('54.6%'), findsNothing);
+
+    await tester.tap(find.text('Product Designer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Software Engineer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Umer Shahzad'), findsOneWidget);
+    expect(find.text('Needs decision · 1'), findsOneWidget);
+    expect(find.text('54.6%'), findsNWidgets(2));
+
+    await tester.tap(find.text('Job, 1 open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All jobs'));
+    await tester.pumpAndSettle();
+    expect(find.text('All · 1'), findsOneWidget);
+    expect(find.text('Umer Shahzad'), findsOneWidget);
+
     await tester.enterText(
       find.byWidgetPredicate(
         (w) =>

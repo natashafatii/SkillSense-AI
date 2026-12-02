@@ -60,12 +60,7 @@ extension _DeckView on _CommandDeckScreenState {
                     ),
                     Expanded(
                       child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          gutter,
-                          16,
-                          gutter,
-                          16,
-                        ),
+                        padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 16),
                         child: LayoutBuilder(
                           builder: (context, bounds) =>
                               _dashboard(c, mobile, bounds.maxWidth),
@@ -327,13 +322,13 @@ extension _DeckView on _CommandDeckScreenState {
     final detail = waiting
         ? 'Loading interviews and applications.'
         : unavailable
-        ? 'You can still open the interview calendar.'
+        ? 'You can still open interview review.'
         : fresh
         ? 'Candidates apply and interview with our AI. You review the results.'
         : count > 0
         ? 'Review the evidence and record a hire or reject decision.'
         : active
-        ? '${_todayInterviews.length} today. See upcoming interviews in your calendar.'
+        ? '${_todayInterviews.length} today. See upcoming interviews below.'
         : 'New interviews and decisions will appear here.';
     final action = _button(
       c,
@@ -341,7 +336,7 @@ extension _DeckView on _CommandDeckScreenState {
           ? 'Post a role'
           : count > 0
           ? 'Review interviews'
-          : 'Open calendar',
+          : 'View interviews',
       () => _go(
         fresh
             ? _post
@@ -588,7 +583,7 @@ extension _DeckView on _CommandDeckScreenState {
             ? 'Unavailable'
             : today.isEmpty
             ? 'No interviews'
-            : 'See calendar',
+            : 'View interviews',
         'cal',
         c.amberSoft,
         c.amber,
@@ -907,7 +902,7 @@ extension _DeckView on _CommandDeckScreenState {
               _section(
                 c,
                 'Interviews',
-                action: _link(c, 'Calendar', _calendar),
+                action: _link(c, 'View interviews', _calendar),
               ),
               if (_loadingInterviews)
                 _loading()

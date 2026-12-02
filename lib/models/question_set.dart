@@ -27,7 +27,7 @@ class QuestionSet {
   final QuestionSetRevision? revision;
   final int? assessmentRevision, frozenRevision;
   final DateTime? approvedAt, frozenAt, nextAttemptAt;
-  final bool legacy;
+  final bool legacy, bookingWaitingForCredit;
   final List<PreparedQuestion> questions;
   QuestionSet.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String?,
@@ -56,6 +56,7 @@ class QuestionSet {
       frozenAt = ApiValue.instant(json['frozen_at']),
       nextAttemptAt = ApiValue.instant(json['next_attempt_at']),
       legacy = json['legacy'] == true,
+      bookingWaitingForCredit = json['booking_waiting_for_credit'] == true,
       questions = List.unmodifiable(
         (json['questions'] as List).map(
           (q) => PreparedQuestion.fromJson(Map<String, dynamic>.from(q as Map)),
@@ -79,6 +80,7 @@ class QuestionSet {
     'frozen_revision': frozenRevision,
     'next_attempt_at': nextAttemptAt?.toIso8601String(),
     'legacy': legacy,
+    'booking_waiting_for_credit': bookingWaitingForCredit,
     'questions': questions.map((q) => q.toJson()).toList(),
   };
 
@@ -89,5 +91,9 @@ class QuestionSet {
       revision!.value > 0 &&
       const {'READY', 'FALLBACK'}.contains(generationStatus);
   bool get schedulable =>
-      id != null && id!.isNotEmpty && editable && approvedAt != null && questions.isNotEmpty;
+      id != null &&
+      id!.isNotEmpty &&
+      editable &&
+      approvedAt != null &&
+      questions.isNotEmpty;
 }

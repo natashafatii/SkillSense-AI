@@ -7,8 +7,12 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
     builder: (context, bounds) {
       final filled = height != null && bounds.maxWidth >= 690;
       final available = filled ? height.clamp(640.0, double.infinity) : null;
-      final topHeight = available == null ? null : available * 5 / 11;
-      final bottomHeight = available == null ? null : available * 6 / 11;
+      final topHeight = available == null
+          ? null
+          : (available - 14) * 5 / 11 + 14;
+      final bottomHeight = available == null
+          ? null
+          : (available - 14) * 6 / 11 + 14;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -30,7 +34,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
     int rightFlex = 2,
   }) => LayoutBuilder(
     builder: (context, bounds) {
-      if (bounds.maxWidth < (leftFlex == 1 && rightFlex == 1 ? 480 : 690)) {
+      if (bounds.maxWidth < (leftFlex == 1 && rightFlex == 1 ? 450 : 690)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [left, right],
@@ -106,11 +110,14 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
         ),
       ),
       child: Wrap(
-        spacing: 14,
+        spacing: 12,
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text('Evaluation', style: AppType.h4.style(context)),
+          Text(
+            'Evaluation',
+            style: AppType.h4.style(context).copyWith(fontSize: 15),
+          ),
           picker('Revision', selected?.id, false),
           picker('Compare', comparison?.id, true),
           _pill('Score ${percent(selected?.score)}', const Color(0xFF3D4A63)),
@@ -331,7 +338,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
             if (MediaQuery.sizeOf(context).width > 600)
               _pill(_displayStatus(answer.status), _reviewTeal),
             const SizedBox(width: 8),
-            const Icon(Icons.expand_more, size: 18),
+            const Icon(Icons.expand_more, size: 16),
           ],
         ),
         children: [
@@ -421,9 +428,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
             color: noticeBackground,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isDark
-                  ? const Color(0xFF2B4165)
-                  : const Color(0xFFD8E4FF),
+              color: isDark ? const Color(0xFF2B4165) : const Color(0xFFD8E4FF),
             ),
           ),
           child: Row(
@@ -434,10 +439,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
               Expanded(
                 child: Text(
                   'The report already sent to the candidate stays as it is. New drafts do not replace it unless you release them.',
-                  style: AppType.caption.style(
-                    context,
-                    color: noticeForeground,
-                  ),
+                  style: AppType.bodySm.style(context, color: noticeForeground),
                 ),
               ),
             ],
@@ -544,8 +546,11 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Text(title, style: AppType.h4.style(context)),
+                const SizedBox(height: 4),
+                Text(
+                  title,
+                  style: AppType.bodySm.style(context, weight: FontWeight.w600),
+                ),
                 const SizedBox(height: 3),
                 Text(detail, style: AppType.caption.style(context)),
               ],
@@ -578,7 +583,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
                   row.$1,
                   style: AppType.caption.style(
                     context,
-                    color: TypographyColors.secondary,
+                    color: context.themeForeground(const Color(0xFF3D4A63)),
                   ),
                 ),
               ),
@@ -586,7 +591,10 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
               Expanded(
                 child: SelectableText(
                   row.$2,
-                  style: AppType.caption.style(context),
+                  style: AppType.caption.style(
+                    context,
+                    weight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -600,6 +608,18 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
     final evaluation = r.latestEvaluation;
     final screening = r.latestAttempt ? _metrics(r).first.$2 : null;
     final weights = r.latestAttempt ? r.scores.current?.weights : null;
+    String contribution(String key, double? value) {
+      final weight = weights?[key];
+      if (weight == null || value == null) return percent(value);
+      return '${percent(value)} → ${(value * weight).toStringAsFixed(1)}';
+    }
+
+    String component(String name, String key) {
+      final weight = weights?[key];
+      if (weight == null) return name;
+      return '$name (${(weight * 100).toStringAsFixed(0)}%)';
+    }
+
     final report =
         r.feedback.where((report) => report.releasedAt != null).firstOrNull ??
         r.feedback.firstOrNull;
@@ -618,8 +638,11 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
         height: cardHeight,
         children: [
           _keyValues([
-            ('Screening', percent(screening)),
-            ('Interview', percent(score?.interview ?? evaluation?.score)),
+            (component('Screening', 'match'), contribution('match', screening)),
+            (
+              component('Interview', 'interview'),
+              contribution('interview', score?.interview ?? evaluation?.score),
+            ),
             (
               'Behavioral',
               weights?['behavioral'] == 0
@@ -701,13 +724,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
         children: [
           if (r.scores.history.isEmpty)
             const Text('No score history available.'),
-          for (final item in r.scores.history)
-            _keyValues([
-              ('Version ${item.number}', item.status),
-              ('Screening', percent(item.match)),
-              ('Interview', percent(item.interview)),
-              ('Total', percent(item.status == 'COMPLETE' ? item.score : null)),
-            ]),
+          if (r.scores.history.isNotEmpty) _scoreHistory(r),
           const SizedBox(height: 14),
           Text(
             'Earlier scores are kept for reference and never edited.',
@@ -765,7 +782,7 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
         ],
       ),
       LayoutBuilder(
-        builder: (context, bounds) => bounds.maxWidth >= 520
+        builder: (context, bounds) => bounds.maxWidth >= 450
             ? Column(
                 children: [
                   _columns(
@@ -791,4 +808,73 @@ extension _InterviewReviewPages on _RecruitmentReviewScreenState {
       rightFlex: 15,
     );
   }
+
+  Widget _scoreHistory(RecruitmentReview r) => LayoutBuilder(
+    builder: (context, bounds) {
+      final fontScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+      final width = bounds.maxWidth.clamp(218.0 * fontScale, double.infinity);
+      final rowLine = BorderSide(
+        color: context.themeOutline(const Color(0xFFEDF1F7)),
+      );
+      Widget cell(
+        String label, {
+        bool heading = false,
+        bool strong = false,
+      }) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+        child: Text(
+          label,
+          style: AppType.caption
+              .style(
+                context,
+                weight: heading || strong ? FontWeight.w700 : FontWeight.w500,
+              )
+              .copyWith(fontSize: heading ? 11 : 13),
+        ),
+      );
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: width,
+          child: Table(
+            columnWidths: const {0: FlexColumnWidth(1.3)},
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            border: TableBorder(horizontalInside: rowLine),
+            children: [
+              TableRow(
+                children: [
+                  for (final heading in [
+                    'VERSION',
+                    'SCREEN',
+                    'INTERVIEW',
+                    'TOTAL',
+                  ])
+                    cell(heading, heading: true),
+                ],
+              ),
+              for (final entry in r.scores.history)
+                TableRow(
+                  children: [
+                    cell(
+                      'Version ${entry.number}\n${_displayStatus(entry.status)}',
+                      strong: true,
+                    ),
+                    cell(entry.match == null ? '—' : percent(entry.match)),
+                    cell(
+                      entry.interview == null ? '—' : percent(entry.interview),
+                    ),
+                    cell(
+                      entry.status == 'COMPLETE' && entry.score != null
+                          ? percent(entry.score)
+                          : '—',
+                      strong: true,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

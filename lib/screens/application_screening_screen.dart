@@ -286,7 +286,7 @@ class _ApplicationScreeningScreenState
 
   Future<void> _openScreeningSchedule(Application app) async {
     await Navigator.of(context).pushNamed(
-      '/recruiter/schedule-interview',
+      '/recruiter/question-review',
       arguments: {'jobId': app.job, 'applicationId': app.id},
     );
     if (mounted) _load();
@@ -373,7 +373,10 @@ class _ApplicationScreeningScreenState
                     if (app == null && _error == null)
                       const Center(child: CircularProgressIndicator()),
                     if (app != null)
-                      CandidateApplicationSummary(application: app),
+                      CandidateApplicationSummary(
+                        application: app,
+                        onBookingClosed: _load,
+                      ),
                     if (_reviewRequired)
                       TextButton(
                         onPressed: _busy || !_fresh

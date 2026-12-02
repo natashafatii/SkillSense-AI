@@ -18,6 +18,7 @@ import '../../services/recruitment_workflow_service.dart';
 import '../../services/session_scope.dart';
 import '../../widgets/applicant_avatar_image.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
+import '../../widgets/recruiter_picker.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import '../../services/app_theme_controller.dart';
 
@@ -48,8 +49,6 @@ class _RankingsScreenState extends State<RankingsScreen> {
   final _selected = <String>{};
   final _search = TextEditingController();
   final _tableScroll = ScrollController();
-  final _jobPickerAnchor = GlobalKey();
-  bool _jobPickerOpen = false;
   String _query = '',
       _evaluation = 'all',
       _decisionFilter = 'all',

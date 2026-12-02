@@ -8,6 +8,7 @@ import '../models/api_contract.dart';
 import '../services/foreground_poller.dart';
 import '../services/session_scope.dart';
 import '../models/application.dart';
+import 'recruiter_credit_scope.dart';
 import '../services/application_service.dart';
 import '../services/api_exception.dart';
 import '../services/question_preparation_service.dart';
@@ -200,6 +201,7 @@ class _QuestionPreparationPanelState extends State<QuestionPreparationPanel> {
           resourceEpoch == _resourceEpoch) {
         _unsavedAdd = null;
         _accept(result.toJson());
+        RecruiterCreditScope.refresh(context);
         if (isPendingWorkflowState(result.generationStatus)) _poller.start();
       }
     } catch (error) {
@@ -717,11 +719,22 @@ class _QuestionPreparationPanelState extends State<QuestionPreparationPanel> {
               Text(
                 frozen
                     ? 'This question set is locked to preserve the interview record.'
+                    : _data?['booking_waiting_for_credit'] == true
+                    ? 'Questions approved. The booking invitation will open when a demo credit is available.'
                     : approved
                     ? 'Adding or removing a question will require approval again.'
-                    : 'Review every question, then approve this set to continue scheduling.',
+                    : 'Approve this question set to invite the candidate to book an interview.',
                 style: AppType.caption.style(context, color: muted),
               ),
+              if (_data?['booking_waiting_for_credit'] == true)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed('/recruiter/billing'),
+                    child: const Text('View billing & credits'),
+                  ),
+                ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,

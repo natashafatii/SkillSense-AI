@@ -40,6 +40,7 @@ class WebCameraAdapter extends CameraAdapter {
   final bool _coverPreview;
   late final JSFunction _visibility, _pageHide;
   web.MediaStream? _camera, _microphone;
+  web.ReadableStreamDefaultReader? _analysisReader;
   web.PermissionStatus? _cameraPermission;
   final web.HTMLVideoElement _video = web.HTMLVideoElement();
   web.MediaStreamTrack? get monitorTrack =>
@@ -304,15 +305,19 @@ class WebCameraAdapter extends CameraAdapter {
     _encoding = true;
     final generation = _generation;
     final canvas = web.HTMLCanvasElement();
+    web.VideoFrame? source;
     try {
-      if (!await _waitForVideoFrame() ||
-          !_current(generation) ||
-          !cameraReady) {
+      final reader = _trackReader();
+      if (reader != null) {
+        source = await _readTrackFrame(reader);
+        if (source == null) return null;
+      } else if (!await _waitForVideoFrame()) {
         return null;
       }
+      if (!_current(generation) || !cameraReady) return null;
       final (width, height) = limits.dimensions(
-        _video.videoWidth,
-        _video.videoHeight,
+        source?.displayWidth ?? _video.videoWidth,
+        source?.displayHeight ?? _video.videoHeight,
       );
       canvas
         ..width = width
@@ -321,7 +326,9 @@ class WebCameraAdapter extends CameraAdapter {
       if (context == null) throw const MediaFailure(MediaFailureCode.encoding);
       // No canvas transform: transmitted convention is unmirrored sensor output.
       final capturedAt = DateTime.now().toUtc();
-      context.drawImage(_video, 0, 0, width, height);
+      context.drawImage(source ?? _video, 0, 0, width, height);
+      source?.close();
+      source = null;
       final completion = Completer<web.Blob?>();
       canvas.toBlob(
         ((web.Blob? blob) => completion.complete(blob)).toJS,
@@ -345,10 +352,63 @@ class WebCameraAdapter extends CameraAdapter {
       }
       return frame;
     } finally {
+      source?.close();
       canvas
         ..width = 0
         ..height = 0;
       _encoding = false;
+    }
+  }
+
+  web.ReadableStreamDefaultReader? _trackReader() {
+    if (!_keepAliveInBackground ||
+        !web.window.hasProperty('MediaStreamTrackProcessor'.toJS).toDart) {
+      return null;
+    }
+    final track = monitorTrack;
+    if (track == null) return null;
+    try {
+      return _analysisReader ??= web.ReadableStreamDefaultReader(
+        web.MediaStreamTrackProcessor(
+          web.MediaStreamTrackProcessorInit(track: track, maxBufferSize: 1),
+        ).readable,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<web.VideoFrame?> _readTrackFrame(
+    web.ReadableStreamDefaultReader reader,
+  ) async {
+    // Capture from the camera track rather than a hidden tab's compositor.
+    var expired = false;
+    try {
+      return await reader
+          .read()
+          .toDart
+          .then<web.VideoFrame?>((result) {
+            if (result.done || result.value == null) return null;
+            final frame = result.value as web.VideoFrame;
+            if (expired) {
+              frame.close();
+              return null;
+            }
+            return frame;
+          })
+          .timeout(const Duration(milliseconds: 500));
+    } catch (_) {
+      expired = true;
+      if (identical(_analysisReader, reader)) _closeTrackReader();
+      return null;
+    }
+  }
+
+  void _closeTrackReader() {
+    final reader = _analysisReader;
+    _analysisReader = null;
+    if (reader != null) {
+      unawaited(reader.cancel().toDart.then<void>((_) {}, onError: (_) {}));
     }
   }
 
@@ -419,6 +479,7 @@ class WebCameraAdapter extends CameraAdapter {
     _interruption = null;
     _cameraPermission?.onchange = null;
     _cameraPermission = null;
+    _closeTrackReader();
     _release(_camera);
     stopMicrophone();
     _camera = null;

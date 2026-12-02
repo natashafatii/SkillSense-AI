@@ -24,8 +24,9 @@ class MonitorAttempt {
   }) {
     cancel();
     if (!renewal) failures++;
-    if (failures > 5) return false;
-    final backoff = renewal ? Duration.zero : Duration(seconds: failures * 2);
+    if (failures > 12) return false;
+    final delaySteps = failures.clamp(0, 5);
+    final backoff = renewal ? Duration.zero : Duration(seconds: delaySteps * 2);
     _retry = Timer(minimumDelay > backoff ? minimumDelay : backoff, join);
     return true;
   }

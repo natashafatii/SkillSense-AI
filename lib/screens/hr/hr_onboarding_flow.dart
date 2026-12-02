@@ -124,14 +124,24 @@ class _HrOnboardingFlowState extends State<HrOnboardingFlow> {
                     // Skip button
                     Align(
                       alignment: Alignment.topRight,
-                      child: TextButton(
-                        onPressed: _skip,
-                        child: Text(
-                          'Skip',
-                          style: GoogleFonts.publicSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.hrPrimary,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: TextButton(
+                          onPressed: _skip,
+                          style: TextButton.styleFrom(
+                            foregroundColor: context.themeForeground(
+                              AppColors.hrPrimary,
+                            ),
+                            backgroundColor: context.isDarkTheme
+                                ? context.themeSurface(Colors.white)
+                                : null,
+                          ),
+                          child: Text(
+                            'Skip',
+                            style: GoogleFonts.publicSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

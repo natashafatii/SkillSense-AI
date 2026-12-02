@@ -98,16 +98,20 @@ class MobileNavTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 if (uniformLabels)
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.1,
-                      color: color,
-                      fontWeight: FontWeight.w600,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: (MediaQuery.sizeOf(context).width * .026)
+                            .clamp(9.0, 13.0),
+                        height: 1.1,
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
                     ),
                   )
                 else

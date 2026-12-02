@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import '../../widgets/pre_auth_button_style.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
@@ -792,7 +793,7 @@ class _LoginScreenState extends State<LoginScreen>
                                     child: Text(
                                       AppConstants.signUp,
                                       style: GoogleFonts.publicSans(
-                                        fontSize: 14,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                         color: _loginAccent,
                                       ),
@@ -800,7 +801,9 @@ class _LoginScreenState extends State<LoginScreen>
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 36),
+                              const SizedBox(height: 8),
+                              const SupportEmailButton(),
+                              const SizedBox(height: 12),
                             ],
                           ),
                         ),

@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/pre_auth_button_style.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
@@ -695,6 +696,7 @@ class HrRegisterScreenWeb extends StatelessWidget {
                                               ),
                                             ),
                                           ),
+                                          const Center(child: SupportEmailButton()),
                                         ],
                                       ),
                                     ),
@@ -910,7 +912,7 @@ class _CustomTextField extends StatelessWidget {
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 12,
+            vertical: 16,
           ),
           filled: true,
           fillColor: context.themeSurface(const Color(0xFFF8FAFC)),

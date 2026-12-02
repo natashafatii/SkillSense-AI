@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/constants/adaptive_colors.dart';
 import 'package:skillsense_ai/widgets/pointer_gesture_detector.dart';
 import 'package:flutter/gestures.dart';
@@ -1061,6 +1062,7 @@ class _CandidateRegisterScreenState extends State<CandidateRegisterScreen> {
                                     ),
                                   ],
                                 ),
+                                const Center(child: SupportEmailButton()),
                                 const SizedBox(height: 10),
                               ],
                             ),

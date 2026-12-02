@@ -5,6 +5,7 @@ import 'recruiter_mobile_nav.dart';
 import 'recruiter_side_nav.dart';
 import 'recruiter_button_style.dart';
 import 'recruiter_gradient_background.dart';
+import 'recruiter_credit_scope.dart';
 
 /// Keeps one navigation surface around every recruiter route.
 class RecruiterScaffold extends StatelessWidget {
@@ -23,8 +24,14 @@ class RecruiterScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.sizeOf(context).width < 900;
-    final isProfile = currentRoute == '/recruiter/profile';
-    final themedBody = RecruiterButtonTheme(child: body);
+    final showMobileNavigation =
+        currentRoute == '/recruiter/profile' ||
+        currentRoute == '/recruiter/question-review' ||
+        currentRoute == '/recruiter/interview-calendar' ||
+        currentRoute == '/recruiter/billing';
+    final themedBody = RecruiterCreditScope(
+      child: RecruiterButtonTheme(child: body),
+    );
     if (isMobile) {
       return Scaffold(
         backgroundColor: context.themeCanvas(const Color(0xFFF8FAFC)),
@@ -34,7 +41,7 @@ class RecruiterScaffold extends StatelessWidget {
             children: [const RecruiterGradientBackground(), themedBody],
           ),
         ),
-        bottomNavigationBar: isProfile
+        bottomNavigationBar: showMobileNavigation
             ? RecruiterMobileNav(currentRoute: currentRoute)
             : null,
       );

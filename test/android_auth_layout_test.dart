@@ -1,6 +1,7 @@
 import 'package:skillsense_ai/screens/signup/email_verification_screen.dart';
 import 'package:skillsense_ai/widgets/candidate_mobile_nav.dart';
 import 'package:skillsense_ai/widgets/mobile_nav_tab.dart';
+import 'package:skillsense_ai/widgets/web_auth_left_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,26 @@ import 'package:skillsense_ai/screens/candidate/candidate_onboarding_flow.dart';
 import 'package:skillsense_ai/screens/hr/hr_onboarding_flow.dart';
 
 void main() {
+  testWidgets('recruiter web registration fields share the same height', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1100, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: HrRegisterScreen()));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(5));
+    final passwordHeight = tester.getSize(fields.at(3)).height;
+    expect(passwordHeight, greaterThanOrEqualTo(44));
+    for (final field in fields.evaluate()) {
+      expect(tester.getSize(find.byWidget(field.widget)).height, passwordHeight);
+    }
+  });
+
   for (final width in [320.0, 390.0, 1000.0]) {
     testWidgets('six OTP fields fit and center at width $width', (
       tester,
@@ -212,6 +233,40 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+  testWidgets('password reset uses a split background only at desktop widths', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var returnedToSignIn = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: ForgotPasswordScreenWeb(
+          onBack: () => returnedToSignIn = true,
+          onSend: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final background = find.byType(WebAuthBackground);
+    final leftPanel = find.byType(WebAuthLeftPanel);
+    expect(background, findsNothing);
+    expect(leftPanel, findsNothing);
+    await tester.tap(find.byType(TextButton));
+    expect(returnedToSignIn, isTrue);
+
+    tester.view.physicalSize = const Size(1000, 800);
+    await tester.pumpAndSettle();
+    expect(background, findsOneWidget);
+    expect(leftPanel, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final entry in <String, Widget>{
     'welcome': const WelcomeScreen(),
     'role selection': const RoleSelectionScreen(),

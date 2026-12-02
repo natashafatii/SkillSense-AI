@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -567,6 +568,8 @@ class _CandidateInterviewLobbyScreenState
               ),
               child: const Text('View applications'),
             ),
+            if (_loadError != null)
+              const ReportProblemButton(screen: 'Interview lobby'),
           ],
         ),
       ),
@@ -1109,6 +1112,7 @@ class _CandidateInterviewLobbyScreenState
                   ),
                 ),
               ),
+              const ReportProblemButton(screen: 'Interview lobby'),
             ],
             if (_allowImmediateTesting &&
                 !_canResume &&

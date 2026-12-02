@@ -22,16 +22,16 @@ void main() {
   ) async {
     final attempt = MonitorAttempt();
     int joins = 0;
-    for (int i = 1; i <= 5; i++) {
+    for (int i = 1; i <= 12; i++) {
       expect(attempt.retry(() => joins++), isTrue);
-      await tester.pump(Duration(seconds: i * 2));
+      await tester.pump(Duration(seconds: i.clamp(0, 5) * 2));
     }
-    expect(joins, 5);
+    expect(joins, 12);
     expect(attempt.retry(() => joins++), isFalse);
     attempt.failures = 0;
     expect(attempt.retry(() => joins++, renewal: true), isTrue);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(joins, 6);
+    expect(joins, 13);
     expect(attempt.failures, 0);
   });
 }

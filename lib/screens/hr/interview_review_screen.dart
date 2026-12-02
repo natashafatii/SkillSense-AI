@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../models/application.dart';
 import '../../models/interview.dart';
+import '../../models/job.dart';
 import '../../models/recruitment_evidence.dart';
 import '../../services/api_exception.dart';
 import '../../services/recruitment_workflow_service.dart';
 import '../../services/session_scope.dart';
 import '../../widgets/recruiter_mobile_nav.dart';
+import '../../widgets/recruiter_picker.dart';
 import '../../widgets/recruiter_top_bar.dart';
 import 'recruitment_review_screen.dart' show RecruitmentReviewScreen;
 
@@ -29,6 +31,10 @@ enum _InterviewFilter {
 }
 
 class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
+  static const _allJobs = 'all-jobs';
+  List<Job> _jobs = const [];
+  String _selectedJob = _allJobs;
+  bool _jobsUnavailable = false;
   List<RecruiterInterview> interviews = const [];
   Map<String, (Application, RecruiterDecision?)> candidates = const {};
   Map<String, double> scores = const {};
@@ -56,6 +62,9 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
     token.cancel('Session changed.');
     if (mounted) {
       setState(() {
+        _jobs = const [];
+        _selectedJob = _allJobs;
+        _jobsUnavailable = false;
         interviews = [];
         candidates = const {};
         scores = const {};
@@ -63,6 +72,23 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
         error = 'Session changed.';
         loading = false;
       });
+    }
+  }
+
+  Future<void> _loadJobs() async {
+    if (token.isCancelled) return;
+    if (_jobsUnavailable) setState(() => _jobsUnavailable = false);
+    try {
+      final service = widget.service ?? RecruitmentWorkflowService();
+      final jobs = await service.jobs(cancelToken: token);
+      if (!mounted || token.isCancelled) return;
+      setState(() {
+        _jobs = jobs;
+        _jobsUnavailable = false;
+      });
+    } catch (_) {
+      if (!mounted || token.isCancelled) return;
+      setState(() => _jobsUnavailable = true);
     }
   }
 
@@ -157,7 +183,9 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
     if (!started && ModalRoute.of(context)?.isCurrent == true) {
       started = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) load();
+        if (!mounted) return;
+        load();
+        _loadJobs();
       });
     }
   }
@@ -241,16 +269,43 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: _style(AppType.caption, color: _sub)),
+        Text(label, style: _style(AppType.overline, color: _sub)),
         const SizedBox(height: 6),
-        Text(value, style: _style(AppType.h1)),
+        Text(
+          value,
+          style: _style(AppType.h1).copyWith(fontSize: 28, letterSpacing: -.8),
+        ),
         const SizedBox(height: 6),
         Text(description, style: _style(AppType.caption, color: _sub)),
       ],
     ),
   );
 
-  Widget _filters(int needsDecision, int decided) => Wrap(
+  Widget _jobPicker() => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: SizedBox(
+      width: 360,
+      child: RecruiterPicker.job(
+        openCount: _jobs.where((job) => job.status == JobStatus.active).length,
+        footer: 'Choose a job to filter interviews.',
+        options: [
+          const RecruiterPickerOption(
+            id: _allJobs,
+            title: 'All jobs',
+            subtitle: '',
+            searchText: 'All jobs',
+          ),
+          for (final job in _jobs) RecruiterPickerOption.job(job),
+        ],
+        selected: _selectedJob,
+        onSelected: _jobs.isEmpty
+            ? null
+            : (id) => setState(() => _selectedJob = id),
+      ),
+    ),
+  );
+
+  Widget _filters(int total, int needsDecision, int decided) => Wrap(
     spacing: 10,
     runSpacing: 8,
     crossAxisAlignment: WrapCrossAlignment.center,
@@ -286,7 +341,7 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
           child: Wrap(
             children: [
               for (final (option, count) in [
-                (_InterviewFilter.all, interviews.length),
+                (_InterviewFilter.all, total),
                 (_InterviewFilter.needsDecision, needsDecision),
                 (_InterviewFilter.decided, decided),
               ])
@@ -429,7 +484,7 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
         primary,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: _style(AppType.bodySm),
+        style: _style(AppType.bodySm).copyWith(fontWeight: FontWeight.w600),
       ),
       if (secondary.isNotEmpty)
         Text(
@@ -528,7 +583,14 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                   'DECISION',
                   '',
                 ])
-                  Text(heading, style: _style(AppType.caption, color: _sub)),
+                  Text(
+                    heading,
+                    style: _style(AppType.caption, color: _sub).copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
+                  ),
               ], header: true),
               if (rows.isEmpty)
                 Padding(
@@ -538,6 +600,8 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                         ? 'Loading interviews…'
                         : error != null
                         ? 'Could not load interviews.'
+                        : _selectedJob != _allJobs
+                        ? 'No interviews match the selected job, search, or filter.'
                         : interviews.isEmpty
                         ? 'No interviews available.'
                         : 'No interviews match your search or filter.',
@@ -575,19 +639,30 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = interviews.where(_matches).toList();
-    final needsDecision = interviews.where(_needsDecision).length;
-    final completed = interviews
+    final jobInterviews = _selectedJob == _allJobs
+        ? interviews
+        : interviews
+              .where(
+                (row) => candidates[row.applicationId]?.$1.job == _selectedJob,
+              )
+              .toList();
+    final rows = jobInterviews.where(_matches).toList();
+    final needsDecision = jobInterviews.where(_needsDecision).length;
+    final completed = jobInterviews
         .where((interview) => interview.status == 'DONE')
         .length;
-    final decided = interviews.where(_decided).length;
-    final average = scores.isEmpty
+    final decided = jobInterviews.where(_decided).length;
+    final jobScores = jobInterviews
+        .map((row) => scores[row.id])
+        .whereType<double>()
+        .toList();
+    final average = jobScores.isEmpty
         ? null
-        : scores.values.reduce((left, right) => left + right) / scores.length;
+        : jobScores.reduce((left, right) => left + right) / jobScores.length;
     String count(int value) => loading && interviews.isEmpty ? '—' : '$value';
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: context.themeCanvas(const Color(0xFFF5F7FB)),
       bottomNavigationBar: MediaQuery.sizeOf(context).width < 900
           ? const RecruiterMobileNav(
               currentRoute: '/recruiter/interview-review',
@@ -598,11 +673,14 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
           children: [
             RecruiterTopBar(
               pageTitle: 'Interview review',
+              style: RecruiterTopBarStyle.interviewReview,
+              showRefreshButton: true,
+              onRefreshTap: loading || token.isCancelled ? null : load,
             ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, bounds) {
-                  final width = bounds.maxWidth;
+                  final width = bounds.maxWidth.clamp(0.0, 1560.0);
                   final padding = (width * .02).clamp(14.0, 28.0).toDouble();
                   final perRow = width >= 900
                       ? 4
@@ -627,7 +705,9 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                             children: [
                               Text(
                                 'Interview evidence and decisions',
-                                style: context.text.headlineLarge,
+                                style: _style(
+                                  AppType.h1,
+                                ).copyWith(fontSize: 26, letterSpacing: -.6),
                               ),
                               const SizedBox(height: 4),
                               Text(
@@ -635,6 +715,16 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                                 style: _style(AppType.bodySm, color: _sub),
                               ),
                               const SizedBox(height: 18),
+                              _jobPicker(),
+                              if (_jobsUnavailable)
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TextButton(
+                                    onPressed: _loadJobs,
+                                    child: const Text('Retry loading jobs'),
+                                  ),
+                                ),
+                              const SizedBox(height: _gap),
                               Wrap(
                                 spacing: _gap,
                                 runSpacing: _gap,
@@ -658,7 +748,9 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                                     (
                                       'AVERAGE COMBINED SCORE',
                                       _percent(average),
-                                      'Across all completed interviews',
+                                      _selectedJob == _allJobs
+                                          ? 'Across all completed interviews'
+                                          : 'Across completed interviews for this job',
                                     ),
                                   ])
                                     SizedBox(
@@ -668,7 +760,11 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                                 ],
                               ),
                               const SizedBox(height: _gap),
-                              _filters(needsDecision, decided),
+                              _filters(
+                                jobInterviews.length,
+                                needsDecision,
+                                decided,
+                              ),
                               const SizedBox(height: _gap),
                               if (loading)
                                 const LinearProgressIndicator(minHeight: 2),
@@ -694,7 +790,7 @@ class _InterviewReviewScreenState extends State<InterviewReviewScreen> {
                                 ),
                               _table(
                                 rows,
-                                (bounds.maxHeight - 335)
+                                (bounds.maxHeight - 405)
                                     .clamp(138.0, 660.0)
                                     .toDouble(),
                               ),

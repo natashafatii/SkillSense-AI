@@ -397,8 +397,7 @@ extension on _CandidateInterviewWorkspaceState {
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                  if (!_live || publisher.needsAttention)
-                    _connectionNotice(context),
+                  if (!_live) _connectionNotice(context),
                   if (!_live) _details(context),
                 ],
               ),

@@ -216,6 +216,34 @@ void main() {
     },
   );
 
+  testWidgets('candidate sidebar opens Book interview from Interview Hub', (
+    tester,
+  ) async {
+    final routes = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CandidateSideNav(
+            currentRoute: '/candidate/home',
+            initialExpanded: true,
+            onNavigate: routes.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('BOOK INTERVIEW'), findsNothing);
+    expect(find.text('Book interview'), findsNothing);
+
+    await tester.tap(find.text('INTERVIEW HUB'));
+    await tester.pumpAndSettle();
+    expect(find.text('Interview lobby'), findsOneWidget);
+    expect(find.text('Feedback'), findsOneWidget);
+    await tester.tap(find.text('Book interview'));
+    await tester.pumpAndSettle();
+    expect(routes.last, '/candidate/interview-booking');
+  });
+
   testWidgets(
     'an empty completed-interview list does not claim feedback is processing',
     (tester) async {

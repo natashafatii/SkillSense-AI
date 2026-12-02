@@ -727,56 +727,101 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
         ),
       ],
     ),
-    child: Row(
-      children: [
-        SizedBox(
-          height: 50,
-          child: OutlinedButton.icon(
-            key: const Key('create-role-mobile-preview'),
-            onPressed: _openMobilePreview,
-            icon: const Icon(Icons.visibility_outlined, size: 18),
-            label: const Text('Preview'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _c.text,
-              side: BorderSide(color: _c.borderStrong),
-              backgroundColor: _c.surface,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final isNewRole = widget.initialJob == null;
+        final stackActions =
+            isNewRole &&
+            constraints.maxWidth <
+                306 * MediaQuery.textScalerOf(context).scale(14) / 14;
+        final secondaryStyle = OutlinedButton.styleFrom(
+          foregroundColor: _c.text,
+          side: BorderSide(color: _c.borderStrong),
+          backgroundColor: _c.surface,
+          minimumSize: const Size(0, 50),
+          padding: isNewRole ? const EdgeInsets.symmetric(horizontal: 8) : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: _body(AppType.button),
+        );
+        final preview = OutlinedButton.icon(
+          key: const Key('create-role-mobile-preview'),
+          onPressed: _openMobilePreview,
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          label: const Text('Preview'),
+          style: secondaryStyle,
+        );
+        final submit = FilledButton(
+          key: const Key('create-role-publish'),
+          onPressed: _saving
+              ? null
+              : () => _saveRole(publish: widget.initialJob == null),
+          style: RecruiterButtonStyle.primary(
+            FilledButton.styleFrom(
+              backgroundColor: _c.accent,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 50),
+              padding: isNewRole
+                  ? const EdgeInsets.symmetric(horizontal: 8)
+                  : null,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              textStyle: _body(AppType.button),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: SizedBox(
-            height: 50,
-            child: FilledButton(
-              key: const Key('create-role-publish'),
-              onPressed: _saving
-                  ? null
-                  : () => _saveRole(publish: widget.initialJob == null),
-              style: RecruiterButtonStyle.primary(
-                FilledButton.styleFrom(
-                  backgroundColor: _c.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              child: Text(
-                _saving
-                    ? 'Saving…'
-                    : widget.initialJob == null
-                    ? 'Publish role'
-                    : 'Save changes',
-                style: _body(AppType.button, color: Colors.white),
-              ),
-            ),
+          child: Text(
+            _saving
+                ? 'Saving…'
+                : widget.initialJob == null
+                ? 'Publish role'
+                : 'Save changes',
+            style: _body(AppType.button, color: Colors.white),
+            textAlign: TextAlign.center,
           ),
-        ),
-      ],
+        );
+        if (!isNewRole) {
+          return Row(
+            children: [
+              preview,
+              const SizedBox(width: 12),
+              Expanded(child: submit),
+            ],
+          );
+        }
+        final draft = OutlinedButton(
+          key: const Key('create-role-save-draft'),
+          onPressed: _saving ? null : () => _saveRole(publish: false),
+          style: secondaryStyle,
+          child: const Text('Save draft', textAlign: TextAlign.center),
+        );
+        if (stackActions) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: draft),
+                  const SizedBox(width: 8),
+                  Expanded(child: preview),
+                ],
+              ),
+              const SizedBox(height: 8),
+              submit,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: draft),
+            const SizedBox(width: 8),
+            Expanded(child: preview),
+            const SizedBox(width: 8),
+            Expanded(child: submit),
+          ],
+        );
+      },
     ),
   );
 
@@ -844,10 +889,22 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
       ),
       const SizedBox(height: 8),
       Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('0 Open', style: _body(AppType.caption, color: _c.text3)),
-          const Spacer(),
-          Text('100 Strict', style: _body(AppType.caption, color: _c.text3)),
+          Flexible(
+            child: Text(
+              '0 Open',
+              style: _body(AppType.caption, color: _c.text3),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              '100 Strict',
+              textAlign: TextAlign.end,
+              style: _body(AppType.caption, color: _c.text3),
+            ),
+          ),
         ],
       ),
       const SizedBox(height: 18),
@@ -1717,19 +1774,22 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          OutlinedButton.icon(
-            key: const Key('create-role-add-skills'),
-            focusNode: _addSkillsFocus,
-            onPressed: _openSkillPicker,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Skills'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _c.accent,
-              side: BorderSide(color: _c.borderStrong),
+          Flexible(
+            child: OutlinedButton.icon(
+              key: const Key('create-role-add-skills'),
+              focusNode: _addSkillsFocus,
+              onPressed: _openSkillPicker,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add Skills'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _c.accent,
+                side: BorderSide(color: _c.borderStrong),
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           Text(
             '${_skills.length} of ${RoleSkillPicker.maxSkills}',
             style: _body(AppType.caption, color: _c.text3),
@@ -2618,7 +2678,7 @@ class _CreateRoleScreenState extends State<CreateRoleScreen> {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final fieldContext = _sectionKeys[index].currentContext;
-    if (fieldContext != null) {
+    if (fieldContext != null && fieldContext.mounted) {
       await Scrollable.ensureVisible(
         fieldContext,
         duration: const Duration(milliseconds: 350),

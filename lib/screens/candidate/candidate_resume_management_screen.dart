@@ -1,3 +1,4 @@
+import 'package:skillsense_ai/widgets/support_actions.dart';
 import '../../services/session_scope.dart';
 import '../../services/session_file_picker.dart';
 import 'package:skillsense_ai/theme/app_typography.dart';
@@ -879,6 +880,8 @@ class _CandidateResumeManagementScreenState
                     onPressed: _triggerBrowseFiles,
                   ),
           ),
+          if (_isFailed || _parseNeedsSupport)
+            const ReportProblemButton(screen: 'Résumé upload'),
         ],
         if (_parseCompleted && detail != null) ...[
           const SizedBox(height: 20),

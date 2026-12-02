@@ -3,14 +3,22 @@ import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
 import '../screens/application_screening_screen.dart';
 import '../screens/hr/recruitment_review_screen.dart';
-import '../screens/hr/schedule_interview_screen.dart';
+import '../screens/hr/recruiter_question_review_screen.dart';
 import '../screens/candidate/candidate_feedback_report_screen.dart';
+import '../screens/candidate/candidate_interview_booking_screen.dart';
 import '../widgets/recruiter_scaffold.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
 import 'session_scope.dart';
 
-enum NotificationDestination { application, questions, review, lobby, feedback }
+enum NotificationDestination {
+  application,
+  questions,
+  review,
+  lobby,
+  feedback,
+  booking,
+}
 
 /// Resolve only known typed links permitted for the current role. No URLs from
 /// notification content are executed; the server must authorize a fresh GET.
@@ -26,11 +34,23 @@ class NotificationTarget {
     NotificationDestination.review => 'Open interview review',
     NotificationDestination.lobby => 'View interview',
     NotificationDestination.feedback => 'View feedback',
+    NotificationDestination.booking => 'Open interview booking',
   };
 
   static NotificationTarget? resolve(AppNotification n, String role) {
     final l = n.links;
     if (role == 'CANDIDATE') {
+      if ((n.event == NotificationEvent.interviewBookingOpen ||
+              n.event == NotificationEvent.interviewRescheduleRequested ||
+              n.event == NotificationEvent.interviewCanceled ||
+              n.event == NotificationEvent.interviewTimeDeclined) &&
+          l.application != null) {
+        return NotificationTarget(
+          NotificationDestination.booking,
+          '/applications/${l.application!.value}/',
+          l,
+        );
+      }
       if ({
             NotificationEvent.feedbackReleased,
             NotificationEvent.feedbackRetracted,
@@ -123,6 +143,12 @@ Future<void> openNotification(
     }
     final l = target.links;
     switch (target.destination) {
+      case NotificationDestination.booking:
+        await Navigator.pushNamed(
+          context,
+          CandidateInterviewBookingScreen.route,
+          arguments: l.application!.value,
+        );
       case NotificationDestination.application:
         await Navigator.push(
           context,
@@ -136,8 +162,8 @@ Future<void> openNotification(
           context,
           MaterialPageRoute(
             builder: (_) => RecruiterScaffold(
-              currentRoute: '/recruiter/schedule-interview',
-              body: ScheduleInterviewScreen(
+              currentRoute: RecruiterQuestionReviewScreen.route,
+              body: RecruiterQuestionReviewScreen(
                 applicationId: l.application!.value,
               ),
             ),

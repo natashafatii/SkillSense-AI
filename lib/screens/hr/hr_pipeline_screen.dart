@@ -333,7 +333,7 @@ class _HrPipelineScreenState extends State<HrPipelineScreen>
   void _schedule(Application app) {
     Navigator.pushNamed(
       context,
-      '/recruiter/schedule-interview',
+      '/recruiter/question-review',
       arguments: {'jobId': app.job, 'applicationId': app.id},
     );
   }
@@ -524,11 +524,11 @@ class _HrPipelineScreenState extends State<HrPipelineScreen>
             ? null
             : () => Navigator.pushNamed(
                 context,
-                '/recruiter/schedule-interview',
+                '/recruiter/question-review',
                 arguments: {'jobId': _jobId},
               ),
         icon: const Icon(Icons.add_circle_outline, size: 15),
-        label: const Text('Schedule interview'),
+        label: const Text('Review questions'),
         style: RecruiterButtonStyle.primary(
           FilledButton.styleFrom(
             backgroundColor: const Color(0xFF3B5AF1),

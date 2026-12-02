@@ -26,6 +26,7 @@ import 'screens/signup/google_callback_screen.dart';
 import 'screens/candidate/candidate_onboarding_flow.dart';
 import 'screens/hr/hr_onboarding_flow.dart';
 import 'screens/candidate/candidate_applications_screen.dart';
+import 'screens/candidate/candidate_interview_booking_screen.dart';
 import 'screens/candidate/candidate_feedback_report_screen.dart';
 import 'screens/candidate/candidate_home_screen.dart';
 import 'screens/candidate/candidate_interview_history_screen.dart';
@@ -47,7 +48,9 @@ import 'screens/hr/interview_review_screen.dart';
 import 'screens/hr/live_monitor_screen.dart';
 import 'screens/hr/recruiter_observation_screen.dart';
 import 'screens/hr/rankings_screen.dart';
-import 'screens/hr/schedule_interview_screen.dart';
+import 'screens/hr/recruiter_question_review_screen.dart';
+import 'screens/hr/recruiter_billing_screen.dart';
+import 'screens/hr/recruiter_calendar_screen.dart';
 
 import 'screens/hr/job_listings_screen.dart';
 import 'screens/hr/recruiter_job_detail_screen.dart';
@@ -564,11 +567,11 @@ class SkillSenseApp extends StatelessWidget {
             ),
           );
           break;
-        case '/schedule':
         case '/recruiter/schedule-interview':
+        case RecruiterQuestionReviewScreen.route:
           builder = RoleGuard(
             allowedRoles: [EnvConfig.roleRecruiter],
-            child: ScheduleInterviewScreen(
+            child: RecruiterQuestionReviewScreen(
               jobId: settings.arguments is String
                   ? settings.arguments as String
                   : settings.arguments is Map
@@ -598,11 +601,24 @@ class SkillSenseApp extends StatelessWidget {
             child: AnalyticsScreen(),
           );
           break;
+        case '/schedule':
+        case RecruiterCalendarScreen.route:
+          builder = const RoleGuard(
+            allowedRoles: [EnvConfig.roleRecruiter],
+            child: RecruiterCalendarScreen(),
+          );
+          break;
         case '/review':
         case '/recruiter/interview-review':
           builder = const RoleGuard(
             allowedRoles: [EnvConfig.roleRecruiter],
             child: InterviewReviewScreen(),
+          );
+          break;
+        case RecruiterBillingScreen.route:
+          builder = const RoleGuard(
+            allowedRoles: [EnvConfig.roleRecruiter],
+            child: RecruiterBillingScreen(),
           );
           break;
         case '/recruiter/profile':
@@ -633,6 +649,16 @@ class SkillSenseApp extends StatelessWidget {
           builder = const RoleGuard(
             allowedRoles: [EnvConfig.roleCandidate],
             child: CandidateApplicationsScreen(),
+          );
+          break;
+        case CandidateInterviewBookingScreen.route:
+          builder = RoleGuard(
+            allowedRoles: const [EnvConfig.roleCandidate],
+            child: CandidateInterviewBookingScreen(
+              applicationId: settings.arguments is String
+                  ? settings.arguments as String
+                  : null,
+            ),
           );
           break;
         case '/candidate/jobs':
@@ -724,7 +750,8 @@ class SkillSenseApp extends StatelessWidget {
       '/report': '/recruiter/candidate-report',
       '/monitor': '/recruiter/live-monitor',
       '/create-role': '/recruiter/create-role',
-      '/schedule': '/recruiter/schedule-interview',
+      '/schedule': RecruiterCalendarScreen.route,
+      '/recruiter/schedule-interview': RecruiterQuestionReviewScreen.route,
       '/rankings': '/recruiter/rankings',
       '/analytics': '/recruiter/analytics',
       '/review': '/recruiter/interview-review',
